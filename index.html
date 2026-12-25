@@ -591,15 +591,20 @@
       });
     });
 
-    async function showBanScreen() {
-      const { data: imgData } = await sbFetch(`app_settings?select=value&key=eq.ban_image`);
-      if (imgData && imgData.length > 0 && imgData[0].value) {
-        const banImg = document.getElementById('ban-screen-img');
-        banImg.src = imgData[0].value;
-        banImg.style.display = 'block';
-      }
-      document.getElementById('ban-screen').style.display = 'flex';
-    }
+ async function showBanScreen() {
+   document.documentElement.style.background = '#000000';
+   document.body.style.background = '#000000';
+   document.body.style.overflow = 'hidden';
+   document.querySelectorAll('header, nav, main, footer').forEach(el => el.style.display = 'none');
+
+   const { data: imgData } = await sbFetch(`app_settings?select=value&key=eq.ban_image`);
+   if (imgData && imgData.length > 0 && imgData[0].value) {
+     const banImg = document.getElementById('ban-screen-img');
+     banImg.src = imgData[0].value;
+     banImg.style.display = 'block';
+   }
+   document.getElementById('ban-screen').style.display = 'flex';
+ }
 
     async function initApp() {
       currentUserObj = getTgUser();
