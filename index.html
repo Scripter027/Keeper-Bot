@@ -643,9 +643,10 @@
             document.querySelectorAll('.admin-only').forEach(el => el.style.display = 'inline-block');
           }
         }
-      } else {
-        document.getElementById('admin-badge').textContent = 'ГОСТЕВОЙ РЕЖИМ';
-      }
+   } else {
+     await showBanScreen();
+     return;
+   }
 
       await Promise.all([loadNews(), loadGames(), loadRoadmap(), loadCommands()]);
     }
