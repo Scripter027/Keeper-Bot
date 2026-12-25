@@ -282,7 +282,7 @@
 
   <footer>
     <button class="circle-btn glow-text" onclick="showHelpModal()">?</button>
-    <span id="admin-badge" style="opacity:0.6; font-size:11px;">ИНИЦИАЛИЗАЦИЯ...</span>
+    <span id="admin-badge" style="opacity:0.6; font-size:11px; cursor:pointer;" onclick="changePinManual()">ИНИЦИАЛИЗАЦИЯ...</span>
     <button id="sound-toggle" class="nav-btn" style="padding: 6px 10px;" onclick="toggleSound()">ЗВУК: ВКЛ</button>
   </footer>
 
@@ -300,6 +300,18 @@
       <div id="admin-modal-title" class="card-title glow-text">ДОБАВИТЬ ЗАПИСЬ</div>
       <div id="admin-form-fields" style="display:flex; flex-direction:column; gap:10px;"></div>
       <button id="admin-save-btn" class="crt-btn glow-text" onclick="submitAdminForm()">СОХРАНИТЬ В БАЗУ</button>
+      <button class="crt-btn" style="opacity:0.7" onclick="closeModals()">ОТМЕНА</button>
+    </div>
+  </div>
+
+  <div id="pin-modal" class="modal-overlay" onclick="closeModals()">
+    <div class="crt-box modal-box" onclick="event.stopPropagation()">
+      <div class="card-title glow-text">ПРОВЕРКА ДОСТУПА</div>
+      <div class="card-desc">Введите секретный ПИН-код администратора для подтверждения полномочий:</div>
+      <div class="form-field">
+        <input type="password" id="pin-input" placeholder="СЕКРЕТНЫЙ КЛЮЧ..." autocomplete="off" />
+      </div>
+      <button class="crt-btn glow-text" onclick="confirmPin()">ПОДТВЕРДИТЬ</button>
       <button class="crt-btn" style="opacity:0.7" onclick="closeModals()">ОТМЕНА</button>
     </div>
   </div>
@@ -331,6 +343,8 @@
 
     let currentUserId = getTgUserId();
     let isAdmin = false;
+    let adminPin = sessionStorage.getItem('keeper_admin_pin') || '';
+    let pendingAction = null;
     let soundEnabled = true;
     let cache = { news: [], games: [], roadmap: [], commands: [] };
     let currentAdminType = '';
@@ -348,6 +362,7 @@
             'Authorization': `Bearer ${SUPABASE_KEY}`,
             'Content-Type': 'application/json',
             'x-tg-id': String(currentUserId),
+            'x-admin-pin': adminPin,
             ...(options.headers || {})
           }
         });
@@ -364,7 +379,38 @@
       }
     }
 
-    // Сжатие выбранной из галереи картинки
+    function requirePin(callback) {
+      if (adminPin) {
+        callback();
+        return;
+      }
+      pendingAction = callback;
+      document.getElementById('pin-input').value = '';
+      document.getElementById('pin-modal').classList.add('open');
+      setTimeout(() => document.getElementById('pin-input').focus(), 100);
+    }
+
+    function confirmPin() {
+      const val = document.getElementById('pin-input').value.trim();
+      if (!val) return;
+      playClick(780, 0.05);
+      adminPin = val;
+      sessionStorage.setItem('keeper_admin_pin', adminPin);
+      document.getElementById('pin-modal').classList.remove('open');
+      if (pendingAction) {
+        const fn = pendingAction;
+        pendingAction = null;
+        fn();
+      }
+    }
+
+    function changePinManual() {
+      if (!isAdmin) return;
+      adminPin = '';
+      sessionStorage.removeItem('keeper_admin_pin');
+      requirePin(() => alert('Новый ПИН-код сохранён для текущей сессии.'));
+    }
+
     function handleImagePick(input) {
       const file = input.files && input.files[0];
       if (!file) {
@@ -448,15 +494,18 @@
 
       if (currentUserId) {
         document.getElementById('admin-badge').textContent = 'ГОСТЬ // ID:' + currentUserId;
-        const { data } = await sbFetch(`admins?select=telegram_id&telegram_id=eq.${currentUserId}`);
-        if (data && data.length > 0) {
+        const { data } = await sbFetch('rpc/is_admin_user', {
+          method: 'POST',
+          body: JSON.stringify({ check_id: currentUserId })
+        });
+        if (data === true) {
           isAdmin = true;
-          document.getElementById('admin-badge').textContent = 'ADMIN // ID:' + currentUserId;
+          document.getElementById('admin-badge').textContent = 'ADMIN // ЗАЩИЩЕНО [ПИН]';
           document.getElementById('admin-badge').style.opacity = '1';
           document.querySelectorAll('.admin-only').forEach(el => el.style.display = 'inline-block');
         }
       } else {
-        document.getElementById('admin-badge').textContent = 'ОТКРОЙТЕ ЧЕРЕЗ КНОПКУ БОТА';
+        document.getElementById('admin-badge').textContent = 'ГОСТЕВОЙ РЕЖИМ';
       }
 
       await Promise.all([loadNews(), loadGames(), loadRoadmap(), loadCommands()]);
@@ -599,44 +648,46 @@
 
     function openAdminModal(type) {
       playClick(680);
-      currentAdminType = type;
-      selectedImageBase64 = '';
-      const fields = document.getElementById('admin-form-fields');
-      const title = document.getElementById('admin-modal-title');
-      if (type === 'news') {
-        title.textContent = 'НОВАЯ СТАТЬЯ';
-        fields.innerHTML = `
-          <div class="form-field"><label>ТЕГ (РЕЛИЗ / ПАТЧ / РЕВОРК)</label><input id="f-tag" value="РЕЛИЗ"></div>
-          <div class="form-field"><label>ЗАГОЛОВОК</label><input id="f-title"></div>
-          <div class="form-field"><label>КРАТКОЕ ОПИСАНИЕ</label><input id="f-summary"></div>
-          <div class="form-field"><label>ПОЛНЫЙ ТЕКСТ</label><textarea id="f-content"></textarea></div>`;
-      } else if (type === 'games') {
-        title.textContent = 'ДОБАВИТЬ ИГРУ';
-        fields.innerHTML = `
-          <div class="form-field">
-            <label>ОБЛОЖКА ИГРЫ (ИЗ ГАЛЕРЕИ)</label>
-            <input type="file" id="f-image" accept="image/*" onchange="handleImagePick(this)">
-            <img id="f-img-preview" class="game-cover" style="display:none; margin-top:6px;" alt="preview" />
-          </div>
-          <div class="form-field"><label>НАЗВАНИЕ</label><input id="f-title"></div>
-          <div class="form-field"><label>СТАТУС</label><input id="f-status" value="ДОСТУПНА"></div>
-          <div class="form-field"><label>ОПИСАНИЕ</label><textarea id="f-desc"></textarea></div>
-          <div class="form-field"><label>ССЫЛКА (https://...)</label><input id="f-url"></div>`;
-      } else if (type === 'roadmap') {
-        title.textContent = 'ЭТАП ДОРОГИ';
-        fields.innerHTML = `
-          <div class="form-field"><label>ЭТАП / ДАТА</label><input id="f-phase"></div>
-          <div class="form-field"><label>НАЗВАНИЕ ПРОЕКТА</label><input id="f-title"></div>
-          <div class="form-field"><label>ОПИСАНИЕ</label><textarea id="f-desc"></textarea></div>
-          <div class="form-field"><label>СТАТУС</label><select id="f-released"><option value="false">В планах</option><option value="true">Уже вышел</option></select></div>
-          <div class="form-field"><label>ПОРЯДОК (1, 2, 3...)</label><input id="f-order" type="number" value="1"></div>`;
-      } else if (type === 'commands') {
-        title.textContent = 'ОТВЕТ ДЛЯ ПАНЕЛИ';
-        fields.innerHTML = `
-          <div class="form-field"><label>КЛЮЧЕВОЕ СЛОВО</label><input id="f-keyword"></div>
-          <div class="form-field"><label>ОТВЕТ ТЕРМИНАЛА</label><textarea id="f-response"></textarea></div>`;
-      }
-      document.getElementById('admin-modal').classList.add('open');
+      requirePin(() => {
+        currentAdminType = type;
+        selectedImageBase64 = '';
+        const fields = document.getElementById('admin-form-fields');
+        const title = document.getElementById('admin-modal-title');
+        if (type === 'news') {
+          title.textContent = 'НОВАЯ СТАТЬЯ';
+          fields.innerHTML = `
+            <div class="form-field"><label>ТЕГ (РЕЛИЗ / ПАТЧ / РЕВОРК)</label><input id="f-tag" value="РЕЛИЗ"></div>
+            <div class="form-field"><label>ЗАГОЛОВОК</label><input id="f-title"></div>
+            <div class="form-field"><label>КРАТКОЕ ОПИСАНИЕ</label><input id="f-summary"></div>
+            <div class="form-field"><label>ПОЛНЫЙ ТЕКСТ</label><textarea id="f-content"></textarea></div>`;
+        } else if (type === 'games') {
+          title.textContent = 'ДОБАВИТЬ ИГРУ';
+          fields.innerHTML = `
+            <div class="form-field">
+              <label>ОБЛОЖКА ИГРЫ (ИЗ ГАЛЕРЕИ)</label>
+              <input type="file" id="f-image" accept="image/*" onchange="handleImagePick(this)">
+              <img id="f-img-preview" class="game-cover" style="display:none; margin-top:6px;" alt="preview" />
+            </div>
+            <div class="form-field"><label>НАЗВАНИЕ</label><input id="f-title"></div>
+            <div class="form-field"><label>СТАТУС</label><input id="f-status" value="ДОСТУПНА"></div>
+            <div class="form-field"><label>ОПИСАНИЕ</label><textarea id="f-desc"></textarea></div>
+            <div class="form-field"><label>ССЫЛКА (https://...)</label><input id="f-url"></div>`;
+        } else if (type === 'roadmap') {
+          title.textContent = 'ЭТАП ДОРОГИ';
+          fields.innerHTML = `
+            <div class="form-field"><label>ЭТАП / ДАТА</label><input id="f-phase"></div>
+            <div class="form-field"><label>НАЗВАНИЕ ПРОЕКТА</label><input id="f-title"></div>
+            <div class="form-field"><label>ОПИСАНИЕ</label><textarea id="f-desc"></textarea></div>
+            <div class="form-field"><label>СТАТУС</label><select id="f-released"><option value="false">В планах</option><option value="true">Уже вышел</option></select></div>
+            <div class="form-field"><label>ПОРЯДОК (1, 2, 3...)</label><input id="f-order" type="number" value="1"></div>`;
+        } else if (type === 'commands') {
+          title.textContent = 'ОТВЕТ ДЛЯ ПАНЕЛИ';
+          fields.innerHTML = `
+            <div class="form-field"><label>КЛЮЧЕВОЕ СЛОВО</label><input id="f-keyword"></div>
+            <div class="form-field"><label>ОТВЕТ ТЕРМИНАЛА</label><textarea id="f-response"></textarea></div>`;
+        }
+        document.getElementById('admin-modal').classList.add('open');
+      });
     }
 
     async function submitAdminForm() {
@@ -687,7 +738,9 @@
       saveBtn.disabled = false;
 
       if (error) {
-        alert('Ошибка: ' + error);
+        adminPin = '';
+        sessionStorage.removeItem('keeper_admin_pin');
+        alert('ДОСТУП ОТКЛОНЁН: Неверный ПИН-код или нет прав.');
       } else {
         closeModals();
         if (currentAdminType === 'news') await loadNews();
@@ -697,16 +750,21 @@
       }
     }
 
-    async function deleteItem(table, id) {
-      if (!confirm('Удалить запись?')) return;
-      playClick(400, 0.06);
-      const { error } = await sbFetch(`${table}?id=eq.${id}`, { method: 'DELETE' });
-      if (error) alert('Ошибка удаления: ' + error);
-      else {
-        if (table === 'news') await loadNews();
-        if (table === 'games') await loadGames();
-        if (table === 'roadmap') await loadRoadmap();
-      }
+    function deleteItem(table, id) {
+      requirePin(async () => {
+        if (!confirm('Удалить запись?')) return;
+        playClick(400, 0.06);
+        const { error } = await sbFetch(`${table}?id=eq.${id}`, { method: 'DELETE' });
+        if (error) {
+          adminPin = '';
+          sessionStorage.removeItem('keeper_admin_pin');
+          alert('ДОСТУП ОТКЛОНЁН: Неверный ПИН-код или нет прав.');
+        } else {
+          if (table === 'news') await loadNews();
+          if (table === 'games') await loadGames();
+          if (table === 'roadmap') await loadRoadmap();
+        }
+      });
     }
 
     function closeModals() {
