@@ -1,0 +1,2 @@
+const SUPABASE_URL = 'https://qqxcmsnkvzoiuyxjrzbd.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFxeGNtc25rdnpvaXV5eGpyemJkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgxNDc3MDUsImV4cCI6MjExMzcyMzcwNX0.Q1BizM5lXj6q8FKYbwWeh7LBSaa5WbYldFFMHlxqknk';
