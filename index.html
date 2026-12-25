@@ -122,6 +122,16 @@
     .card-title { font-size: 16px; font-weight: bold; margin-bottom: 6px; text-transform: uppercase; }
     .card-desc { font-size: 13px; line-height: 1.45; opacity: 0.9; user-select: text; }
 
+    .game-cover {
+      width: 100%;
+      max-height: 190px;
+      object-fit: cover;
+      border: 1px solid var(--green);
+      margin-bottom: 10px;
+      display: block;
+      box-shadow: 0 0 8px rgba(57, 255, 20, 0.2);
+    }
+
     .crt-btn {
       width: 100%;
       padding: 12px;
@@ -289,7 +299,7 @@
     <div class="crt-box modal-box" onclick="event.stopPropagation()">
       <div id="admin-modal-title" class="card-title glow-text">ДОБАВИТЬ ЗАПИСЬ</div>
       <div id="admin-form-fields" style="display:flex; flex-direction:column; gap:10px;"></div>
-      <button class="crt-btn glow-text" onclick="submitAdminForm()">СОХРАНИТЬ В БАЗУ</button>
+      <button id="admin-save-btn" class="crt-btn glow-text" onclick="submitAdminForm()">СОХРАНИТЬ В БАЗУ</button>
       <button class="crt-btn" style="opacity:0.7" onclick="closeModals()">ОТМЕНА</button>
     </div>
   </div>
@@ -324,10 +334,11 @@
     let soundEnabled = true;
     let cache = { news: [], games: [], roadmap: [], commands: [] };
     let currentAdminType = '';
+    let selectedImageBase64 = '';
 
     async function sbFetch(path, options = {}) {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 7000);
+      const timer = setTimeout(() => controller.abort(), 10000);
       try {
         const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
           ...options,
@@ -351,6 +362,41 @@
         clearTimeout(timer);
         return { error: e.name === 'AbortError' ? 'Таймаут соединения с базой' : e.message };
       }
+    }
+
+    // Сжатие выбранной из галереи картинки
+    function handleImagePick(input) {
+      const file = input.files && input.files[0];
+      if (!file) {
+        selectedImageBase64 = '';
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+          const canvas = document.createElement('canvas');
+          const maxW = 720;
+          let w = img.width;
+          let h = img.height;
+          if (w > maxW) {
+            h = Math.round(h * (maxW / w));
+            w = maxW;
+          }
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          selectedImageBase64 = canvas.toDataURL('image/jpeg', 0.75);
+          const preview = document.getElementById('f-img-preview');
+          if (preview) {
+            preview.src = selectedImageBase64;
+            preview.style.display = 'block';
+          }
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
     }
 
     let audioCtx = null;
@@ -395,7 +441,7 @@
 
     async function initApp() {
       currentUserId = getTgUserId();
-      if (SUPABASE_KEY.includes('https://qqxcmsnkvzoiuyxjrzbd.supabase.co')) {
+      if (SUPABASE_KEY.includes('ВСТАВЬ_СЮДА')) {
         document.getElementById('news-list').innerHTML = '<div class="crt-box card">Вставьте ключ SUPABASE_KEY в код index.html.</div>';
         return;
       }
@@ -440,6 +486,7 @@
       if (!cache.games.length) { container.innerHTML = '<div class="crt-box card">Список игр пуст.</div>'; return; }
       container.innerHTML = cache.games.map(g => `
         <div class="crt-box card" style="margin-bottom:10px">
+          ${g.image_url ? `<img src="${g.image_url}" class="game-cover" alt="cover" />` : ''}
           <div class="card-meta"><span>СТАТУС: ${escapeHtml(g.status)}</span></div>
           <div class="card-title glow-text">${escapeHtml(g.title)}</div>
           <div class="card-desc">${escapeHtml(g.description)}</div>
@@ -553,6 +600,7 @@
     function openAdminModal(type) {
       playClick(680);
       currentAdminType = type;
+      selectedImageBase64 = '';
       const fields = document.getElementById('admin-form-fields');
       const title = document.getElementById('admin-modal-title');
       if (type === 'news') {
@@ -565,6 +613,11 @@
       } else if (type === 'games') {
         title.textContent = 'ДОБАВИТЬ ИГРУ';
         fields.innerHTML = `
+          <div class="form-field">
+            <label>ОБЛОЖКА ИГРЫ (ИЗ ГАЛЕРЕИ)</label>
+            <input type="file" id="f-image" accept="image/*" onchange="handleImagePick(this)">
+            <img id="f-img-preview" class="game-cover" style="display:none; margin-top:6px;" alt="preview" />
+          </div>
           <div class="form-field"><label>НАЗВАНИЕ</label><input id="f-title"></div>
           <div class="form-field"><label>СТАТУС</label><input id="f-status" value="ДОСТУПНА"></div>
           <div class="form-field"><label>ОПИСАНИЕ</label><textarea id="f-desc"></textarea></div>
@@ -588,6 +641,10 @@
 
     async function submitAdminForm() {
       playClick(820, 0.06);
+      const saveBtn = document.getElementById('admin-save-btn');
+      saveBtn.textContent = 'СОХРАНЕНИЕ...';
+      saveBtn.disabled = true;
+
       let table = currentAdminType === 'commands' ? 'terminal_commands' : currentAdminType;
       let payload = {};
 
@@ -603,7 +660,8 @@
           title: document.getElementById('f-title').value.trim(),
           status: document.getElementById('f-status').value.trim(),
           description: document.getElementById('f-desc').value.trim(),
-          url: document.getElementById('f-url').value.trim()
+          url: document.getElementById('f-url').value.trim(),
+          image_url: selectedImageBase64 || null
         };
       } else if (currentAdminType === 'roadmap') {
         payload = {
@@ -624,6 +682,9 @@
         method: 'POST',
         body: JSON.stringify(payload)
       });
+
+      saveBtn.textContent = 'СОХРАНИТЬ В БАЗУ';
+      saveBtn.disabled = false;
 
       if (error) {
         alert('Ошибка: ' + error);
