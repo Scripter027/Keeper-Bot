@@ -146,7 +146,8 @@
 
     .crt-btn:active { background: var(--green); color: #020502; box-shadow: 0 0 16px var(--green); }
     .btn-small { padding: 6px 10px; font-size: 11px; width: auto; display: inline-block; margin-top: 8px; }
-    .btn-danger { border-color: var(--danger); outline-color: rgba(255, 68, 68, 0.45); color: var(--danger); margin-left: 8px; }
+    .btn-danger { border-color: var(--danger); outline-color: rgba(255, 68, 68, 0.45); color: var(--danger); }
+    .admin-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 
     .roadmap-item { border-left: 2px solid var(--green); padding-left: 14px; margin-left: 6px; position: relative; }
     .roadmap-item::before {
@@ -315,7 +316,10 @@
     <section id="tab-panel" class="tab-section">
       <div class="section-header">
         <span>// ИНТЕРАКТИВНЫЙ ТЕРМИНАЛ</span>
-        <button class="crt-btn btn-small admin-only" style="display:none" onclick="openAdminModal('commands')">+ КОМАНДА</button>
+        <div style="display:flex; gap:6px;">
+          <button class="crt-btn btn-small admin-only" style="display:none" onclick="openCommandsManager()">СПИСОК</button>
+          <button class="crt-btn btn-small admin-only" style="display:none" onclick="openAdminModal('commands')">+ КОМАНДА</button>
+        </div>
       </div>
       <div id="terminal-log" class="crt-box terminal-log">
         <div class="log-bot">СИСТЕМА KEEPER OS ГОТОВА К РАБОТЕ.
@@ -350,6 +354,15 @@
       <div id="admin-form-fields" style="display:flex; flex-direction:column; gap:10px;"></div>
       <button id="admin-save-btn" class="crt-btn glow-text" onclick="submitAdminForm()">СОХРАНИТЬ В БАЗУ</button>
       <button class="crt-btn" style="opacity:0.7" onclick="closeModals()">ОТМЕНА</button>
+    </div>
+  </div>
+
+  <!-- СПИСОК КОМАНД ТЕРМИНАЛА ДЛЯ РЕДАКТИРОВАНИЯ -->
+  <div id="commands-modal" class="modal-overlay" onclick="closeModals()">
+    <div class="crt-box modal-box" onclick="event.stopPropagation()">
+      <div class="card-title glow-text">КОМАНДЫ ТЕРМИНАЛА</div>
+      <div id="commands-list-container" style="display:flex; flex-direction:column; gap:8px;"></div>
+      <button class="crt-btn" style="opacity:0.7" onclick="closeModals()">ЗАКРЫТЬ</button>
     </div>
   </div>
 
@@ -428,6 +441,7 @@
     let soundEnabled = true;
     let cache = { news: [], games: [], roadmap: [], commands: [] };
     let currentAdminType = '';
+    let editingId = null;
     let selectedImageBase64 = '';
     let selectedBanImageBase64 = '';
 
@@ -509,12 +523,18 @@
 
     function handleImagePick(input) {
       const file = input.files && input.files[0];
-      if (!file) { selectedImageBase64 = ''; return; }
+      if (!file) return;
       compressImage(file, (b64) => {
         selectedImageBase64 = b64;
         const preview = document.getElementById('f-img-preview');
         if (preview) { preview.src = b64; preview.style.display = 'block'; }
       });
+    }
+
+    function clearGameImage() {
+      selectedImageBase64 = '';
+      const preview = document.getElementById('f-img-preview');
+      if (preview) { preview.src = ''; preview.style.display = 'none'; }
     }
 
     function handleBanImagePick(input) {
@@ -588,7 +608,6 @@
       }
 
       if (currentUserId || currentUsername) {
-        // 1. Проверяем бан по ID или по @username
         const checks = [];
         if (currentUserId) checks.push(sbFetch(`banned_users?select=telegram_id&telegram_id=eq.${currentUserId}`));
         if (currentUsername) checks.push(sbFetch(`banned_usernames?select=username&username=eq.${encodeURIComponent(currentUsername)}`));
@@ -600,7 +619,6 @@
           return;
         }
 
-        // 2. Записываем визит пользователя
         if (currentUserId) {
           sbFetch('app_users', {
             method: 'POST',
@@ -613,7 +631,6 @@
             })
           });
 
-          // 3. Проверяем права админа
           document.getElementById('admin-badge').textContent = 'ГОСТЬ // ID:' + currentUserId;
           const { data } = await sbFetch('rpc/is_admin_user', {
             method: 'POST',
@@ -673,7 +690,6 @@
 
       let html = '';
 
-      // Показываем юзернеймы, забаненные вручную (которые ещё не заходили в приложение)
       bannedUnames.forEach(uname => {
         const alreadyInUsers = users.some(u => (u.username || '').toLowerCase() === uname);
         if (!alreadyInUsers) {
@@ -685,7 +701,6 @@
         }
       });
 
-      // Показываем ID, забаненные вручную
       bannedIds.forEach(bId => {
         if (!users.find(u => u.telegram_id === bId)) {
           html += `
@@ -696,7 +711,6 @@
         }
       });
 
-      // Показываем всех посетителей
       html += users.map(u => {
         const isMe = u.telegram_id === currentUserId;
         const unameLow = (u.username || '').toLowerCase();
@@ -790,7 +804,11 @@
           <div class="card-meta"><span>[${escapeHtml(item.tag)}]</span><span>${new Date(item.created_at).toLocaleDateString('ru-RU')}</span></div>
           <div class="card-title glow-text">${escapeHtml(item.title)}</div>
           <div class="card-desc">${escapeHtml(item.summary)}</div>
-          ${isAdmin ? `<button class="crt-btn btn-small btn-danger" onclick="event.stopPropagation(); deleteItem('news', ${item.id})">УДАЛИТЬ</button>` : ''}
+          ${isAdmin ? `
+            <div class="admin-actions" onclick="event.stopPropagation()">
+              <button class="crt-btn btn-small" style="margin:0" onclick="openAdminModal('news', ${item.id})">ИЗМЕНИТЬ</button>
+              <button class="crt-btn btn-small btn-danger" style="margin:0" onclick="deleteItem('news', ${item.id})">УДАЛИТЬ</button>
+            </div>` : ''}
         </div>
       `).join('');
     }
@@ -807,9 +825,12 @@
           <div class="card-meta"><span>СТАТУС: ${escapeHtml(g.status)}</span></div>
           <div class="card-title glow-text">${escapeHtml(g.title)}</div>
           <div class="card-desc">${escapeHtml(g.description)}</div>
-          <div style="margin-top:8px">
-            ${g.url ? `<button class="crt-btn btn-small" onclick="openGameLink('${escapeHtml(g.url)}')">ОТКРЫТЬ ПРОЕКТ</button>` : ''}
-            ${isAdmin ? `<button class="crt-btn btn-small btn-danger" onclick="deleteItem('games', ${g.id})">УДАЛИТЬ</button>` : ''}
+          <div class="admin-actions">
+            ${g.url ? `<button class="crt-btn btn-small" style="margin:0" onclick="openGameLink('${escapeHtml(g.url)}')">ОТКРЫТЬ ПРОЕКТ</button>` : ''}
+            ${isAdmin ? `
+              <button class="crt-btn btn-small" style="margin:0" onclick="openAdminModal('games', ${g.id})">ИЗМЕНИТЬ</button>
+              <button class="crt-btn btn-small btn-danger" style="margin:0" onclick="deleteItem('games', ${g.id})">УДАЛИТЬ</button>
+            ` : ''}
           </div>
         </div>
       `).join('');
@@ -827,7 +848,11 @@
             <div class="card-meta"><span>${escapeHtml(r.phase)}</span><span>${r.is_released ? '[ВЫШЕЛ]' : '[В ПЛАНАХ]'}</span></div>
             <div class="card-title glow-text">${escapeHtml(r.title)}</div>
             <div class="card-desc">${escapeHtml(r.description)}</div>
-            ${isAdmin ? `<button class="crt-btn btn-small btn-danger" onclick="deleteItem('roadmap', ${r.id})">УДАЛИТЬ</button>` : ''}
+            ${isAdmin ? `
+              <div class="admin-actions">
+                <button class="crt-btn btn-small" style="margin:0" onclick="openAdminModal('roadmap', ${r.id})">ИЗМЕНИТЬ</button>
+                <button class="crt-btn btn-small btn-danger" style="margin:0" onclick="deleteItem('roadmap', ${r.id})">УДАЛИТЬ</button>
+              </div>` : ''}
           </div>
         </div>
       `).join('');
@@ -836,6 +861,26 @@
     async function loadCommands() {
       const { data } = await sbFetch('terminal_commands?select=*');
       cache.commands = data || [];
+    }
+
+    function openCommandsManager() {
+      playClick(650);
+      const container = document.getElementById('commands-list-container');
+      if (!cache.commands.length) {
+        container.innerHTML = '<div class="card-desc">Команд пока нет.</div>';
+      } else {
+        container.innerHTML = cache.commands.map(c => `
+          <div class="crt-box card">
+            <div class="card-title glow-text" style="font-size:14px;">&gt; ${escapeHtml(c.keyword)}</div>
+            <div class="card-desc">${escapeHtml(c.response)}</div>
+            <div class="admin-actions">
+              <button class="crt-btn btn-small" style="margin:0" onclick="closeModals(); openAdminModal('commands', ${c.id})">ИЗМЕНИТЬ</button>
+              <button class="crt-btn btn-small btn-danger" style="margin:0" onclick="deleteItem('terminal_commands', ${c.id}, true)">УДАЛИТЬ</button>
+            </div>
+          </div>
+        `).join('');
+      }
+      document.getElementById('commands-modal').classList.add('open');
     }
 
     document.getElementById('terminal-input').addEventListener('keydown', (e) => {
@@ -914,45 +959,69 @@
       else window.open(url, '_blank');
     }
 
-    function openAdminModal(type) {
+    function openAdminModal(type, id = null) {
       playClick(680);
       requirePin(() => {
         currentAdminType = type;
+        editingId = id;
         selectedImageBase64 = '';
         const fields = document.getElementById('admin-form-fields');
         const title = document.getElementById('admin-modal-title');
+        const isEdit = id !== null;
+
         if (type === 'news') {
-          title.textContent = 'НОВАЯ СТАТЬЯ';
+          const item = isEdit ? cache.news.find(n => n.id === id) : null;
+          title.textContent = isEdit ? 'ИЗМЕНИТЬ СТАТЬЮ' : 'НОВАЯ СТАТЬЯ';
           fields.innerHTML = `
-            <div class="form-field"><label>ТЕГ (РЕЛИЗ / ПАТЧ / РЕВОРК)</label><input id="f-tag" value="РЕЛИЗ"></div>
+            <div class="form-field"><label>ТЕГ (РЕЛИЗ / ПАТЧ / РЕВОРК)</label><input id="f-tag"></div>
             <div class="form-field"><label>ЗАГОЛОВОК</label><input id="f-title"></div>
             <div class="form-field"><label>КРАТКОЕ ОПИСАНИЕ</label><input id="f-summary"></div>
             <div class="form-field"><label>ПОЛНЫЙ ТЕКСТ</label><textarea id="f-content"></textarea></div>`;
+          document.getElementById('f-tag').value = item ? item.tag : 'РЕЛИЗ';
+          document.getElementById('f-title').value = item ? item.title : '';
+          document.getElementById('f-summary').value = item ? item.summary : '';
+          document.getElementById('f-content').value = item ? item.content : '';
         } else if (type === 'games') {
-          title.textContent = 'ДОБАВИТЬ ИГРУ';
+          const item = isEdit ? cache.games.find(g => g.id === id) : null;
+          selectedImageBase64 = item?.image_url || '';
+          title.textContent = isEdit ? 'ИЗМЕНИТЬ ИГРУ' : 'ДОБАВИТЬ ИГРУ';
           fields.innerHTML = `
             <div class="form-field">
               <label>ОБЛОЖКА ИГРЫ (ИЗ ГАЛЕРЕИ)</label>
               <input type="file" id="f-image" accept="image/*" onchange="handleImagePick(this)">
-              <img id="f-img-preview" class="game-cover" style="display:none; margin-top:6px;" alt="preview" />
+              <img id="f-img-preview" class="game-cover" style="display:${selectedImageBase64 ? 'block' : 'none'}; margin-top:6px;" src="${selectedImageBase64}" alt="preview" />
+              ${selectedImageBase64 ? `<button type="button" class="crt-btn btn-small btn-danger" style="margin:4px 0 0;" onclick="clearGameImage()">УБРАТЬ ОБЛОЖКУ</button>` : ''}
             </div>
             <div class="form-field"><label>НАЗВАНИЕ</label><input id="f-title"></div>
-            <div class="form-field"><label>СТАТУС</label><input id="f-status" value="ДОСТУПНА"></div>
+            <div class="form-field"><label>СТАТУС</label><input id="f-status"></div>
             <div class="form-field"><label>ОПИСАНИЕ</label><textarea id="f-desc"></textarea></div>
             <div class="form-field"><label>ССЫЛКА (https://...)</label><input id="f-url"></div>`;
+          document.getElementById('f-title').value = item ? item.title : '';
+          document.getElementById('f-status').value = item ? item.status : 'ДОСТУПНА';
+          document.getElementById('f-desc').value = item ? item.description : '';
+          document.getElementById('f-url').value = item ? (item.url || '') : '';
         } else if (type === 'roadmap') {
-          title.textContent = 'ЭТАП ДОРОГИ';
+          const item = isEdit ? cache.roadmap.find(r => r.id === id) : null;
+          title.textContent = isEdit ? 'ИЗМЕНИТЬ ЭТАП' : 'ЭТАП ДОРОГИ';
           fields.innerHTML = `
             <div class="form-field"><label>ЭТАП / ДАТА</label><input id="f-phase"></div>
             <div class="form-field"><label>НАЗВАНИЕ ПРОЕКТА</label><input id="f-title"></div>
             <div class="form-field"><label>ОПИСАНИЕ</label><textarea id="f-desc"></textarea></div>
             <div class="form-field"><label>СТАТУС</label><select id="f-released"><option value="false">В планах</option><option value="true">Уже вышел</option></select></div>
-            <div class="form-field"><label>ПОРЯДОК (1, 2, 3...)</label><input id="f-order" type="number" value="1"></div>`;
+            <div class="form-field"><label>ПОРЯДОК (1, 2, 3...)</label><input id="f-order" type="number"></div>`;
+          document.getElementById('f-phase').value = item ? item.phase : '';
+          document.getElementById('f-title').value = item ? item.title : '';
+          document.getElementById('f-desc').value = item ? item.description : '';
+          document.getElementById('f-released').value = item ? String(item.is_released) : 'false';
+          document.getElementById('f-order').value = item ? item.sort_order : 1;
         } else if (type === 'commands') {
-          title.textContent = 'ОТВЕТ ДЛЯ ПАНЕЛИ';
+          const item = isEdit ? cache.commands.find(c => c.id === id) : null;
+          title.textContent = isEdit ? 'ИЗМЕНИТЬ КОМАНДУ' : 'ОТВЕТ ДЛЯ ПАНЕЛИ';
           fields.innerHTML = `
             <div class="form-field"><label>КЛЮЧЕВОЕ СЛОВО</label><input id="f-keyword"></div>
             <div class="form-field"><label>ОТВЕТ ТЕРМИНАЛА</label><textarea id="f-response"></textarea></div>`;
+          document.getElementById('f-keyword').value = item ? item.keyword : '';
+          document.getElementById('f-response').value = item ? item.response : '';
         }
         document.getElementById('admin-modal').classList.add('open');
       });
@@ -997,8 +1066,12 @@
         };
       }
 
-      const { error } = await sbFetch(table, {
-        method: 'POST',
+      const isEdit = editingId !== null;
+      const endpoint = isEdit ? `${table}?id=eq.${editingId}` : table;
+      const method = isEdit ? 'PATCH' : 'POST';
+
+      const { error } = await sbFetch(endpoint, {
+        method,
         body: JSON.stringify(payload)
       });
 
@@ -1010,6 +1083,7 @@
         sessionStorage.removeItem('keeper_admin_pin');
         alert('ДОСТУП ОТКЛОНЁН: Неверный ПИН-код или нет прав.');
       } else {
+        editingId = null;
         closeModals();
         if (currentAdminType === 'news') await loadNews();
         if (currentAdminType === 'games') await loadGames();
@@ -1018,7 +1092,7 @@
       }
     }
 
-    function deleteItem(table, id) {
+    function deleteItem(table, id, reopenCommands = false) {
       requirePin(async () => {
         if (!confirm('Удалить запись?')) return;
         playClick(400, 0.06);
@@ -1031,6 +1105,10 @@
           if (table === 'news') await loadNews();
           if (table === 'games') await loadGames();
           if (table === 'roadmap') await loadRoadmap();
+          if (table === 'terminal_commands') {
+            await loadCommands();
+            if (reopenCommands) openCommandsManager();
+          }
         }
       });
     }
