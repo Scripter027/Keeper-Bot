@@ -224,32 +224,6 @@ async function refreshBanList() {
   container.innerHTML = html || 'Пока никто не заходил.';
 }
 
-  const bannedIds = new Set((bannedIdRes.data || []).map(b => b.telegram_id));
-  const bannedUnames = new Set((bannedUnameRes.data || []).map(b => b.username.toLowerCase()));
-  const users = usersRes.data || [];
-  let html = '';
-
-  bannedUnames.forEach(uname => {
-    if (!users.some(u => (u.username || '').toLowerCase() === uname)) {
-      html += `<div class="user-row"><div>@${escapeHtml(uname)}<br><span style="opacity:0.6">Ожидает входа (бан по юзу)</span></div><button class="crt-btn btn-small" style="margin:0;" onclick="unbanUsername('${escapeHtml(uname)}')">РАЗБАН</button></div>`;
-    }
-  });
-  bannedIds.forEach(bId => {
-    if (!users.find(u => u.telegram_id === bId)) {
-      html += `<div class="user-row"><div>ID: ${bId}<br><span style="opacity:0.6">Бан по ID</span></div><button class="crt-btn btn-small" style="margin:0;" onclick="toggleUserBan(${bId}, '', false)">РАЗБАН</button></div>`;
-    }
-  });
-  html += users.map(u => {
-    const unameLow = (u.username || '').toLowerCase();
-    const isBanned = bannedIds.has(u.telegram_id) || (unameLow && bannedUnames.has(unameLow));
-    const label = `${escapeHtml(u.first_name)} ${u.username ? '(@' + escapeHtml(u.username) + ')' : ''}<br><span style="opacity:0.6">ID: ${u.telegram_id}</span>`;
-    if (u.telegram_id === currentUserId) return `<div class="user-row"><div>${label}</div><span style="opacity:0.6">[ВЫ]</span></div>`;
-    return `<div class="user-row"><div>${label}</div>${isBanned ? `<button class="crt-btn btn-small" style="margin:0;" onclick="toggleUserBan(${u.telegram_id}, '${escapeHtml(unameLow)}', false)">РАЗБАН</button>` : `<button class="crt-btn btn-small btn-danger" style="margin:0;" onclick="toggleUserBan(${u.telegram_id}, '${escapeHtml(unameLow)}', true)">БАН</button>`}</div>`;
-  }).join('');
-
-  container.innerHTML = html || 'Пока никто не заходил.';
-}
-
 async function saveBanImage() {
   if (!selectedBanImageBase64) return alert('Сначала выберите картинку.');
   playClick(800, 0.05);
