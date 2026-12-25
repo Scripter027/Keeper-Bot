@@ -390,10 +390,9 @@ let currentUserId = getTgUserId();
     });
 
     async function initApp() {
-      if (SUPABASE_KEY.includes('ВСТАВЬ_СЮДА')) {
-        document.getElementById('news-list').innerHTML = '<div class="crt-box card">Вставьте ключ SUPABASE_KEY в код index.html.</div>';
-        return;
-      }
+      currentUserId = getTgUserId(); // <-- ВОТ СЮДА, САМОЙ ПЕРВОЙ СТРОЧКОЙ ВНУТРИ initApp()
+      if (SUPABASE_KEY.includes('https://qqxcmsnkvzoiuyxjrzbd.supabase.co')) {
+
 
    if (currentUserId) {
      document.getElementById('admin-badge').textContent = 'ГОСТЬ // ID:' + currentUserId;
