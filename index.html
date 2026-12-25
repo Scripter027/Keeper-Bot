@@ -308,11 +308,18 @@
       try { tg.setHeaderColor('#030703'); tg.setBackgroundColor('#030703'); } catch(e) {}
     }
 
-    const currentUserId = tg?.initDataUnsafe?.user?.id || 0;
-    let isAdmin = false;
-    let soundEnabled = true;
-    let cache = { news: [], games: [], roadmap: [], commands: [] };
-    let currentAdminType = '';
+function getTgUserId() {
+  const w = window.Telegram?.WebApp;
+  if (w?.initDataUnsafe?.user?.id) return w.initDataUnsafe.user.id;
+  try {
+    const params = new URLSearchParams(w?.initData || window.location.hash.slice(1) || window.location.search);
+    const userStr = params.get('user') || new URLSearchParams(params.get('tgWebAppData') || '').get('user');
+    if (userStr) return JSON.parse(userStr).id;
+  } catch (e) {}
+  return 0;
+}
+let currentUserId = getTgUserId();
+
 
     async function sbFetch(path, options = {}) {
       const controller = new AbortController();
