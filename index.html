@@ -5,10 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>KEEPER’S BOT // TERMINAL</title>
   <script src="https://telegram.org"></script>
-  <script src="https://jsdelivr.net"></script>
-  <link rel="preconnect" href="https://googleapis.com">
-  <link rel="preconnect" href="https://gstatic.com" crossorigin>
-  <link href="https://googleapis.com" rel="stylesheet">
   <style>
     :root {
       --bg-core: #030703;
@@ -31,14 +27,13 @@
       min-height: 100vh;
       background: radial-gradient(circle at center, var(--bg-glow) 0%, var(--bg-core) 75%, #000000 100%);
       color: var(--green);
-      font-family: 'Share Tech Mono', 'Courier New', monospace;
+      font-family: ui-monospace, 'SF Mono', Menlo, Monaco, Consolas, 'Courier New', monospace;
       letter-spacing: 0.08em;
       overflow-x: hidden;
       display: flex;
       flex-direction: column;
     }
 
-    /* Эффект старого CRT-монитора (линии развёртки) */
     body::before {
       content: "";
       position: fixed;
@@ -54,7 +49,6 @@
       z-index: 999;
     }
 
-    /* Фирменная двойная рамка как на референсе */
     .crt-box {
       border: 1.5px solid var(--green);
       outline: 1px dashed var(--green-dim);
@@ -63,14 +57,8 @@
       box-shadow: 0 0 12px rgba(57, 255, 20, 0.22), inset 0 0 10px rgba(57, 255, 20, 0.1);
     }
 
-    .glow-text {
-      text-shadow: 0 0 7px rgba(57, 255, 20, 0.65);
-    }
-
-    header {
-      padding: 14px 16px 8px;
-      text-align: center;
-    }
+    .glow-text { text-shadow: 0 0 7px rgba(57, 255, 20, 0.65); }
+    header { padding: 14px 16px 8px; text-align: center; }
 
     .top-banner {
       padding: 10px 14px;
@@ -91,18 +79,9 @@
       animation: pulse 2s infinite;
     }
 
-    @keyframes pulse {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.3; }
-    }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
 
-    /* Навигация */
-    nav {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 6px;
-      padding: 8px 16px;
-    }
+    nav { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 8px 16px; }
 
     .nav-btn {
       background: rgba(3, 10, 3, 0.85);
@@ -114,7 +93,6 @@
       text-transform: uppercase;
       letter-spacing: 0.06em;
       cursor: pointer;
-      transition: all 0.22s ease;
     }
 
     .nav-btn.active {
@@ -126,28 +104,9 @@
       text-shadow: 0 0 6px var(--green);
     }
 
-    main {
-      flex: 1;
-      padding: 8px 16px 24px;
-      display: flex;
-      flex-direction: column;
-    }
-
-    .tab-section {
-      display: none;
-      animation: fadeIn 0.28s ease;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .tab-section.active {
-      display: flex;
-    }
-
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(4px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
+    main { flex: 1; padding: 8px 16px 24px; display: flex; flex-direction: column; }
+    .tab-section { display: none; flex-direction: column; gap: 12px; }
+    .tab-section.active { display: flex; }
 
     .section-header {
       display: flex;
@@ -158,40 +117,11 @@
       padding: 2px 0;
     }
 
-    /* Карточки */
-    .card {
-      padding: 14px;
-      transition: transform 0.2s ease, box-shadow 0.2s ease;
-      position: relative;
-    }
+    .card { padding: 14px; position: relative; }
+    .card-meta { font-size: 11px; opacity: 0.75; margin-bottom: 6px; display: flex; justify-content: space-between; }
+    .card-title { font-size: 16px; font-weight: bold; margin-bottom: 6px; text-transform: uppercase; }
+    .card-desc { font-size: 13px; line-height: 1.45; opacity: 0.9; user-select: text; }
 
-    .card:active {
-      transform: scale(0.99);
-    }
-
-    .card-meta {
-      font-size: 11px;
-      opacity: 0.75;
-      margin-bottom: 6px;
-      display: flex;
-      justify-content: space-between;
-    }
-
-    .card-title {
-      font-size: 16px;
-      font-weight: bold;
-      margin-bottom: 6px;
-      text-transform: uppercase;
-    }
-
-    .card-desc {
-      font-size: 13px;
-      line-height: 1.45;
-      opacity: 0.9;
-      user-select: text;
-    }
-
-    /* Кнопки действия */
     .crt-btn {
       width: 100%;
       padding: 12px;
@@ -202,38 +132,13 @@
       letter-spacing: 0.14em;
       text-transform: uppercase;
       cursor: pointer;
-      transition: all 0.2s ease;
     }
 
-    .crt-btn:active {
-      background: var(--green);
-      color: #020502;
-      box-shadow: 0 0 16px var(--green);
-    }
+    .crt-btn:active { background: var(--green); color: #020502; box-shadow: 0 0 16px var(--green); }
+    .btn-small { padding: 6px 10px; font-size: 11px; width: auto; display: inline-block; margin-top: 8px; }
+    .btn-danger { border-color: var(--danger); outline-color: rgba(255, 68, 68, 0.45); color: var(--danger); margin-left: 8px; }
 
-    .btn-small {
-      padding: 6px 10px;
-      font-size: 11px;
-      width: auto;
-      display: inline-block;
-      margin-top: 10px;
-    }
-
-    .btn-danger {
-      border-color: var(--danger);
-      outline-color: rgba(255, 68, 68, 0.45);
-      color: var(--danger);
-      margin-left: 8px;
-    }
-
-    /* Дорога (Roadmap) */
-    .roadmap-item {
-      border-left: 2px solid var(--green);
-      padding-left: 14px;
-      margin-left: 6px;
-      position: relative;
-    }
-
+    .roadmap-item { border-left: 2px solid var(--green); padding-left: 14px; margin-left: 6px; position: relative; }
     .roadmap-item::before {
       content: "";
       position: absolute;
@@ -244,15 +149,10 @@
       background: var(--bg-core);
       border: 2px solid var(--green);
     }
+    .roadmap-item.released::before { background: var(--green); box-shadow: 0 0 8px var(--green); }
 
-    .roadmap-item.released::before {
-      background: var(--green);
-      box-shadow: 0 0 8px var(--green);
-    }
-
-    /* Интерактивная панель (Терминал) */
     .terminal-log {
-      height: 300px;
+      height: 280px;
       overflow-y: auto;
       padding: 12px;
       font-size: 13px;
@@ -262,23 +162,10 @@
       gap: 8px;
       user-select: text;
     }
+    .log-user { opacity: 0.7; }
+    .log-bot { text-shadow: 0 0 4px rgba(57, 255, 20, 0.4); white-space: pre-wrap; }
 
-    .log-user {
-      opacity: 0.7;
-    }
-
-    .log-bot {
-      text-shadow: 0 0 4px rgba(57, 255, 20, 0.4);
-      white-space: pre-wrap;
-    }
-
-    .input-wrap {
-      display: flex;
-      align-items: center;
-      padding: 10px 12px;
-      gap: 8px;
-    }
-
+    .input-wrap { display: flex; align-items: center; padding: 10px 12px; gap: 8px; }
     .input-wrap input {
       flex: 1;
       background: transparent;
@@ -289,12 +176,8 @@
       font-size: 15px;
       letter-spacing: 0.06em;
     }
+    .input-wrap input::placeholder { color: var(--green-dim); }
 
-    .input-wrap input::placeholder {
-      color: var(--green-dim);
-    }
-
-    /* Модальные окна (чтение статьи и админка) */
     .modal-overlay {
       position: fixed;
       inset: 0;
@@ -305,30 +188,9 @@
       padding: 16px;
       z-index: 100;
     }
-
-    .modal-overlay.open {
-      display: flex;
-      animation: fadeIn 0.2s ease;
-    }
-
-    .modal-box {
-      width: 100%;
-      max-width: 440px;
-      max-height: 85vh;
-      overflow-y: auto;
-      padding: 18px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .form-field {
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-      font-size: 12px;
-    }
-
+    .modal-overlay.open { display: flex; }
+    .modal-box { width: 100%; max-width: 440px; max-height: 85vh; overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+    .form-field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; }
     .form-field input, .form-field textarea, .form-field select {
       background: #020602;
       border: 1px solid var(--green);
@@ -338,36 +200,15 @@
       font-size: 14px;
       outline: none;
     }
+    .form-field textarea { min-height: 90px; resize: vertical; }
 
-    .form-field textarea {
-      min-height: 90px;
-      resize: vertical;
-    }
-
-    /* Нижняя панель с ? и звуком */
-    footer {
-      padding: 8px 16px 16px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 12px;
-    }
-
+    footer { padding: 8px 16px 16px; display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
     .circle-btn {
-      width: 34px;
-      height: 34px;
-      border-radius: 50%;
-      border: 1.5px solid var(--green);
-      outline: 1px dashed var(--green-dim);
-      outline-offset: -3px;
-      background: rgba(3, 10, 3, 0.85);
-      color: var(--green);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-family: inherit;
-      font-size: 15px;
-      cursor: pointer;
+      width: 34px; height: 34px; border-radius: 50%;
+      border: 1.5px solid var(--green); outline: 1px dashed var(--green-dim); outline-offset: -3px;
+      background: rgba(3, 10, 3, 0.85); color: var(--green);
+      display: flex; align-items: center; justify-content: center;
+      font-family: inherit; font-size: 15px; cursor: pointer;
     }
   </style>
 </head>
@@ -388,41 +229,37 @@
   </nav>
 
   <main>
-    <!-- ВКЛАДКА: НОВОСТИ -->
     <section id="tab-news" class="tab-section active">
       <div class="section-header">
         <span>// ЛЕНТА СОБЫТИЙ СТУДИИ</span>
         <button class="crt-btn btn-small admin-only" style="display:none" onclick="openAdminModal('news')">+ ПОСТ</button>
       </div>
-      <div id="news-list">Загрузка архива...</div>
+      <div id="news-list"><div class="crt-box card">Подключение к архиву...</div></div>
     </section>
 
-    <!-- ВКЛАДКА: ИГРЫ -->
     <section id="tab-games" class="tab-section">
       <div class="section-header">
         <span>// ПРОЕКТЫ KEEPER ENTERTAINMENT</span>
         <button class="crt-btn btn-small admin-only" style="display:none" onclick="openAdminModal('games')">+ ИГРА</button>
       </div>
-      <div id="games-list">Сканирование каталога...</div>
+      <div id="games-list"><div class="crt-box card">Сканирование каталога...</div></div>
     </section>
 
-    <!-- ВКЛАДКА: ДОРОГА -->
     <section id="tab-roadmap" class="tab-section">
       <div class="section-header">
         <span>// ВЕКТОР РАЗВИТИЯ</span>
         <button class="crt-btn btn-small admin-only" style="display:none" onclick="openAdminModal('roadmap')">+ ЭТАП</button>
       </div>
-      <div id="roadmap-list">Синхронизация маршрута...</div>
+      <div id="roadmap-list"><div class="crt-box card">Синхронизация маршрута...</div></div>
     </section>
 
-    <!-- ВКЛАДКА: ПАНЕЛЬ -->
     <section id="tab-panel" class="tab-section">
       <div class="section-header">
         <span>// ИНТЕРАКТИВНЫЙ ТЕРМИНАЛ</span>
         <button class="crt-btn btn-small admin-only" style="display:none" onclick="openAdminModal('commands')">+ КОМАНДА</button>
       </div>
       <div id="terminal-log" class="crt-box terminal-log">
-        <div class="log-bot">СИСТЕМА KEEPER OS v2.6 ГОТОВА К РАБОТЕ.
+        <div class="log-bot">СИСТЕМА KEEPER OS ГОТОВА К РАБОТЕ.
 Введите слово, вопрос об играх или команду (например: ПОМОЩЬ).</div>
       </div>
       <div class="crt-box input-wrap">
@@ -435,12 +272,11 @@
 
   <footer>
     <button class="circle-btn glow-text" onclick="showHelpModal()">?</button>
-    <span id="admin-badge" style="opacity:0.5; font-size:11px;">ГОСТЕВОЙ ДОСТУП</span>
+    <span id="admin-badge" style="opacity:0.6; font-size:11px;">ГОСТЕВОЙ ДОСТУП</span>
     <button id="sound-toggle" class="nav-btn" style="padding: 6px 10px;" onclick="toggleSound()">ЗВУК: ВКЛ</button>
   </footer>
 
-  <!-- МОДАЛЬНОЕ ОКНО: ЧТЕНИЕ НОВОСТИ / СПРАВКА -->
-  <div id="read-modal" class="modal-overlay" onclick="closeModals(event)">
+  <div id="read-modal" class="modal-overlay" onclick="closeModals()">
     <div class="crt-box modal-box" onclick="event.stopPropagation()">
       <div id="read-meta" class="card-meta"></div>
       <div id="read-title" class="card-title glow-text"></div>
@@ -449,8 +285,7 @@
     </div>
   </div>
 
-  <!-- МОДАЛЬНОЕ ОКНО: АДМИН-ПАНЕЛЬ -->
-  <div id="admin-modal" class="modal-overlay" onclick="closeModals(event)">
+  <div id="admin-modal" class="modal-overlay" onclick="closeModals()">
     <div class="crt-box modal-box" onclick="event.stopPropagation()">
       <div id="admin-modal-title" class="card-title glow-text">ДОБАВИТЬ ЗАПИСЬ</div>
       <div id="admin-form-fields" style="display:flex; flex-direction:column; gap:10px;"></div>
@@ -461,46 +296,58 @@
 
   <script>
     // ==========================================
-    // 1. НАСТРОЙКИ SUPABASE (ВСТАВЬ СВОИ КЛЮЧИ)
+    // ВСТАВЬ СВОЙ КЛЮЧ SUPABASE В СТРОКУ НИЖЕ:
     // ==========================================
-    const SUPABASE_URL = 'https://qqxcmsnkvzoiuyxjrzbd.supabase.co/rest/v1/';
-    const SUPABASE_ANON_KEY = 'sb_publishable_DDNIXhC7Oi45lbAEDq1E3g_GWodgHF6';
+    const SUPABASE_URL = 'https://supabase.co';
+    const SUPABASE_KEY = 'ВСТАВЬ_СЮДА_PUBLISHABLE_ИЛИ_ANON_KEY';
 
-    // Инициализация Telegram WebApp
     const tg = window.Telegram?.WebApp;
     if (tg) {
       tg.ready();
       tg.expand();
-      tg.setHeaderColor('#030703');
-      tg.setBackgroundColor('#030703');
+      try { tg.setHeaderColor('#030703'); tg.setBackgroundColor('#030703'); } catch(e) {}
     }
 
     const currentUserId = tg?.initDataUnsafe?.user?.id || 0;
-
-    // Клиент базы данных с передачей Telegram ID для проверки прав
-    const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-      global: {
-        headers: { 'x-tg-id': String(currentUserId) }
-      }
-    });
-
-    // Состояние приложения
     let isAdmin = false;
     let soundEnabled = true;
     let cache = { news: [], games: [], roadmap: [], commands: [] };
     let currentAdminType = '';
 
-    // ==========================================
-    // 2. ЗВУКИ ТЕРМИНАЛА И ВИБРАЦИЯ (БЕЗ ФАЙЛОВ)
-    // ==========================================
-    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-
-    function playClick(freq = 620, duration = 0.035) {
-      if (tg?.HapticFeedback) {
-        tg.HapticFeedback.impactOccurred('light');
+    async function sbFetch(path, options = {}) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 7000);
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+          ...options,
+          signal: controller.signal,
+          headers: {
+            'apikey': SUPABASE_KEY,
+            'Authorization': `Bearer ${SUPABASE_KEY}`,
+            'Content-Type': 'application/json',
+            'x-tg-id': String(currentUserId),
+            ...(options.headers || {})
+          }
+        });
+        clearTimeout(timer);
+        if (!res.ok) {
+          const errText = await res.text();
+          return { error: errText || res.statusText };
+        }
+        const text = await res.text();
+        return { data: text ? JSON.parse(text) : [] };
+      } catch (e) {
+        clearTimeout(timer);
+        return { error: e.name === 'AbortError' ? 'Таймаут соединения с базой' : e.message };
       }
+    }
+
+    let audioCtx = null;
+    function playClick(freq = 620, duration = 0.035) {
+      if (tg?.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
       if (!soundEnabled) return;
       try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         if (audioCtx.state === 'suspended') audioCtx.resume();
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
@@ -521,13 +368,10 @@
       playClick(800, 0.05);
     }
 
-    // Часы в шапке
     setInterval(() => {
-      const now = new Date();
-      document.getElementById('clock-display').textContent = now.toTimeString().slice(0, 8);
+      document.getElementById('clock-display').textContent = new Date().toTimeString().slice(0, 8);
     }, 1000);
 
-    // Переключение вкладок
     document.querySelectorAll('.nav-btn[data-tab]').forEach(btn => {
       btn.addEventListener('click', () => {
         playClick(540);
@@ -538,26 +382,17 @@
       });
     });
 
-    // ==========================================
-    // 3. ЗАГРУЗКА ДАННЫХ И ПРОВЕРКА АДМИНА
-    // ==========================================
     async function initApp() {
-      if (SUPABASE_URL.includes('ВСТАВЬ_СЮДА')) {
-        document.getElementById('news-list').innerHTML = '<div class="crt-box card">Вставьте ключи Supabase в код index.html для запуска базы.</div>';
+      if (SUPABASE_KEY.includes('ВСТАВЬ_СЮДА')) {
+        document.getElementById('news-list').innerHTML = '<div class="crt-box card">Вставьте ключ SUPABASE_KEY в код index.html.</div>';
         return;
       }
 
-      // Проверка прав админа
       if (currentUserId) {
-        const { data: adminData } = await db
-          .from('admins')
-          .select('telegram_id')
-          .eq('telegram_id', currentUserId)
-          .maybeSingle();
-
-        if (adminData) {
+        const { data } = await sbFetch(`admins?select=telegram_id&telegram_id=eq.${currentUserId}`);
+        if (data && data.length > 0) {
           isAdmin = true;
-          document.getElementById('admin-badge').textContent = 'ADMIN ACCESS // ID:' + currentUserId;
+          document.getElementById('admin-badge').textContent = 'ADMIN // ID:' + currentUserId;
           document.getElementById('admin-badge').style.opacity = '1';
           document.querySelectorAll('.admin-only').forEach(el => el.style.display = 'inline-block');
         }
@@ -567,19 +402,14 @@
     }
 
     async function loadNews() {
-      const { data } = await db.from('news').select('*').order('created_at', { ascending: false });
-      cache.news = data || [];
+      const { data, error } = await sbFetch('news?select=*&order=created_at.desc');
       const container = document.getElementById('news-list');
-      if (!cache.news.length) {
-        container.innerHTML = '<div class="crt-box card">Записей пока нет.</div>';
-        return;
-      }
+      if (error) { container.innerHTML = `<div class="crt-box card">Ошибка связи: ${escapeHtml(error)}</div>`; return; }
+      cache.news = data || [];
+      if (!cache.news.length) { container.innerHTML = '<div class="crt-box card">Записей пока нет.</div>'; return; }
       container.innerHTML = cache.news.map(item => `
         <div class="crt-box card" style="margin-bottom:10px" onclick="openNews(${item.id})">
-          <div class="card-meta">
-            <span>[${escapeHtml(item.tag)}]</span>
-            <span>${new Date(item.created_at).toLocaleDateString('ru-RU')}</span>
-          </div>
+          <div class="card-meta"><span>[${escapeHtml(item.tag)}]</span><span>${new Date(item.created_at).toLocaleDateString('ru-RU')}</span></div>
           <div class="card-title glow-text">${escapeHtml(item.title)}</div>
           <div class="card-desc">${escapeHtml(item.summary)}</div>
           ${isAdmin ? `<button class="crt-btn btn-small btn-danger" onclick="event.stopPropagation(); deleteItem('news', ${item.id})">УДАЛИТЬ</button>` : ''}
@@ -588,13 +418,11 @@
     }
 
     async function loadGames() {
-      const { data } = await db.from('games').select('*').order('created_at', { ascending: false });
-      cache.games = data || [];
+      const { data, error } = await sbFetch('games?select=*&order=created_at.desc');
       const container = document.getElementById('games-list');
-      if (!cache.games.length) {
-        container.innerHTML = '<div class="crt-box card">Список игр пуст.</div>';
-        return;
-      }
+      if (error) { container.innerHTML = `<div class="crt-box card">Ошибка связи: ${escapeHtml(error)}</div>`; return; }
+      cache.games = data || [];
+      if (!cache.games.length) { container.innerHTML = '<div class="crt-box card">Список игр пуст.</div>'; return; }
       container.innerHTML = cache.games.map(g => `
         <div class="crt-box card" style="margin-bottom:10px">
           <div class="card-meta"><span>СТАТУС: ${escapeHtml(g.status)}</span></div>
@@ -609,20 +437,15 @@
     }
 
     async function loadRoadmap() {
-      const { data } = await db.from('roadmap').select('*').order('sort_order', { ascending: true });
-      cache.roadmap = data || [];
+      const { data, error } = await sbFetch('roadmap?select=*&order=sort_order.asc');
       const container = document.getElementById('roadmap-list');
-      if (!cache.roadmap.length) {
-        container.innerHTML = '<div class="crt-box card">Маршрут пока не задан.</div>';
-        return;
-      }
+      if (error) { container.innerHTML = `<div class="crt-box card">Ошибка связи: ${escapeHtml(error)}</div>`; return; }
+      cache.roadmap = data || [];
+      if (!cache.roadmap.length) { container.innerHTML = '<div class="crt-box card">Маршрут пока не задан.</div>'; return; }
       container.innerHTML = cache.roadmap.map(r => `
         <div class="roadmap-item ${r.is_released ? 'released' : ''}" style="margin-bottom:12px">
           <div class="crt-box card">
-            <div class="card-meta">
-              <span>${escapeHtml(r.phase)}</span>
-              <span>${r.is_released ? '[ВЫШЕЛ]' : '[В ПЛАНАХ]'}</span>
-            </div>
+            <div class="card-meta"><span>${escapeHtml(r.phase)}</span><span>${r.is_released ? '[ВЫШЕЛ]' : '[В ПЛАНАХ]'}</span></div>
             <div class="card-title glow-text">${escapeHtml(r.title)}</div>
             <div class="card-desc">${escapeHtml(r.description)}</div>
             ${isAdmin ? `<button class="crt-btn btn-small btn-danger" onclick="deleteItem('roadmap', ${r.id})">УДАЛИТЬ</button>` : ''}
@@ -632,13 +455,10 @@
     }
 
     async function loadCommands() {
-      const { data } = await db.from('terminal_commands').select('*');
+      const { data } = await sbFetch('terminal_commands?select=*');
       cache.commands = data || [];
     }
 
-    // ==========================================
-    // 4. ЛОГИКА ИНТЕРАКТИВНОЙ ПАНЕЛИ (ТЕРМИНАЛА)
-    // ==========================================
     document.getElementById('terminal-input').addEventListener('keydown', (e) => {
       if (e.key === 'Enter') handleTerminalSubmit();
     });
@@ -656,16 +476,13 @@
       const input = document.getElementById('terminal-input');
       const raw = input.value.trim();
       if (!raw) return;
-
       playClick(720, 0.045);
       appendLog(raw, true);
       input.value = '';
-
       const q = raw.toLowerCase();
 
-      // Системные команды
       if (q === 'помощь' || q === 'help' || q === '?') {
-        appendLog('ДОСТУПНЫЕ КОМАНДЫ:\n- СТАТУС — состояние систем студии\n- ОЧИСТИТЬ — очистить экран терминала\n- Так же вы можете ввести название игры, ключевое слово или вопрос о проектах Keeper Entertainment.');
+        appendLog('ДОСТУПНЫЕ КОМАНДЫ:\n- СТАТУС — состояние систем студии\n- ОЧИСТИТЬ — очистить экран\n- Введите название игры, ключевое слово или вопрос о проектах Keeper Entertainment.');
         return;
       }
       if (q === 'очистить' || q === 'clear') {
@@ -673,43 +490,26 @@
         return;
       }
       if (q === 'статус' || q === 'status') {
-        appendLog(`АРХИВ НОВОСТЕЙ: ${cache.news.length}\nКАТАЛОГ ИГР: ${cache.games.length}\nЭТАПОВ ДОРОГИ: ${cache.roadmap.length}\nСОЕДИНЕНИЕ: СТАБИЛЬНО.`);
+        appendLog(`НОВОСТЕЙ: ${cache.news.length}\nИГР: ${cache.games.length}\nЭТАПОВ ДОРОГИ: ${cache.roadmap.length}\nСИСТЕМА: АКТИВНА.`);
         return;
       }
 
-      // 1. Поиск среди админских секретных команд и пасхалок
       const exactCmd = cache.commands.find(c => q.includes(c.keyword.toLowerCase()));
-      if (exactCmd) {
-        appendLog(exactCmd.response);
-        return;
-      }
+      if (exactCmd) { appendLog(exactCmd.response); return; }
 
-      // 2. Умный поиск по играм, новостям и Дороге
       const words = q.split(/\s+/).filter(w => w.length > 2);
       for (const word of words) {
         const foundGame = cache.games.find(g => g.title.toLowerCase().includes(word) || g.description.toLowerCase().includes(word));
-        if (foundGame) {
-          appendLog(`[НАЙДЕН ПРОЕКТ: ${foundGame.title.toUpperCase()}]\nСтатус: ${foundGame.status}\n${foundGame.description}`);
-          return;
-        }
+        if (foundGame) { appendLog(`[ПРОЕКТ: ${foundGame.title.toUpperCase()}]\nСтатус: ${foundGame.status}\n${foundGame.description}`); return; }
         const foundRoad = cache.roadmap.find(r => r.title.toLowerCase().includes(word) || r.description.toLowerCase().includes(word));
-        if (foundRoad) {
-          appendLog(`[ДОРОГА // ${foundRoad.phase.toUpperCase()}]\n${foundRoad.title}: ${foundRoad.description}`);
-          return;
-        }
+        if (foundRoad) { appendLog(`[ДОРОГА // ${foundRoad.phase.toUpperCase()}]\n${foundRoad.title}: ${foundRoad.description}`); return; }
         const foundNews = cache.news.find(n => n.title.toLowerCase().includes(word) || n.content.toLowerCase().includes(word));
-        if (foundNews) {
-          appendLog(`[ИЗ АРХИВА НОВОСТЕЙ]\n${foundNews.title}: ${foundNews.summary}`);
-          return;
-        }
+        if (foundNews) { appendLog(`[НОВОСТЬ]\n${foundNews.title}: ${foundNews.summary}`); return; }
       }
 
-      appendLog('ЗАПРОС ОБРАБОТАН: В открытом реестре совпадений не найдено. Попробуйте ввести другое слово или команду ПОМОЩЬ.');
+      appendLog('ЗАПРОС ОБРАБОТАН: Совпадений в реестре не найдено. Введите ПОМОЩЬ для списка команд.');
     }
 
-    // ==========================================
-    // 5. МОДАЛЬНЫЕ ОКНА И АДМИН-ДЕЙСТВИЯ
-    // ==========================================
     function openNews(id) {
       playClick(600);
       const item = cache.news.find(n => n.id === id);
@@ -722,21 +522,17 @@
 
     function showHelpModal() {
       playClick(600);
-      document.getElementById('read-meta').textContent = '// СПРАВКА СИСТЕМЫ';
+      document.getElementById('read-meta').textContent = '// СПРАВКА';
       document.getElementById('read-title').textContent = 'KEEPER’S BOT';
-      document.getElementById('read-body').textContent = 'Официальный терминал студии Keeper Entertainment.\n\n• НОВОСТИ — свежие статьи, анонсы и патчи.\n• ИГРЫ — все вышедшие проекты со ссылками.\n• ДОРОГА — хронология релизов и планы на будущее.\n• ПАНЕЛЬ — консоль для вопросов и секретных ключей.';
+      document.getElementById('read-body').textContent = 'Терминал студии Keeper Entertainment.\n\n• НОВОСТИ — статьи, анонсы и патчи.\n• ИГРЫ — проекты студии со ссылками.\n• ДОРОГА — хронология релизов и планы.\n• ПАНЕЛЬ — консоль для вопросов и секретных ключей.';
       document.getElementById('read-modal').classList.add('open');
     }
 
     function openGameLink(url) {
       playClick(750);
-      if (tg && url.includes('t.me')) {
-        tg.openTelegramLink(url);
-      } else if (tg) {
-        tg.openLink(url);
-      } else {
-        window.open(url, '_blank');
-      }
+      if (tg && url.includes('t.me')) tg.openTelegramLink(url);
+      else if (tg) tg.openLink(url);
+      else window.open(url, '_blank');
     }
 
     function openAdminModal(type) {
@@ -744,99 +540,93 @@
       currentAdminType = type;
       const fields = document.getElementById('admin-form-fields');
       const title = document.getElementById('admin-modal-title');
-
       if (type === 'news') {
         title.textContent = 'НОВАЯ СТАТЬЯ';
         fields.innerHTML = `
           <div class="form-field"><label>ТЕГ (РЕЛИЗ / ПАТЧ / РЕВОРК)</label><input id="f-tag" value="РЕЛИЗ"></div>
           <div class="form-field"><label>ЗАГОЛОВОК</label><input id="f-title"></div>
-          <div class="form-field"><label>КРАТКОЕ ОПИСАНИЕ (ДЛЯ КАРТОЧКИ)</label><input id="f-summary"></div>
-          <div class="form-field"><label>ПОЛНЫЙ ТЕКСТ СТАТЬИ</label><textarea id="f-content"></textarea></div>
-        `;
+          <div class="form-field"><label>КРАТКОЕ ОПИСАНИЕ</label><input id="f-summary"></div>
+          <div class="form-field"><label>ПОЛНЫЙ ТЕКСТ</label><textarea id="f-content"></textarea></div>`;
       } else if (type === 'games') {
         title.textContent = 'ДОБАВИТЬ ИГРУ';
         fields.innerHTML = `
-          <div class="form-field"><label>НАЗВАНИЕ ИГРЫ</label><input id="f-title"></div>
-          <div class="form-field"><label>СТАТУС (ДОСТУПНА / БЕТА)</label><input id="f-status" value="ДОСТУПНА"></div>
+          <div class="form-field"><label>НАЗВАНИЕ</label><input id="f-title"></div>
+          <div class="form-field"><label>СТАТУС</label><input id="f-status" value="ДОСТУПНА"></div>
           <div class="form-field"><label>ОПИСАНИЕ</label><textarea id="f-desc"></textarea></div>
-          <div class="form-field"><label>ССЫЛКА НА ИГРУ (https://...)</label><input id="f-url"></div>
-        `;
+          <div class="form-field"><label>ССЫЛКА (https://...)</label><input id="f-url"></div>`;
       } else if (type === 'roadmap') {
         title.textContent = 'ЭТАП ДОРОГИ';
         fields.innerHTML = `
-          <div class="form-field"><label>ЭТАП / ДАТА (НАПР. Q1 2027 ИЛИ ПОСЛЕДНИЙ РЕЛИЗ)</label><input id="f-phase"></div>
+          <div class="form-field"><label>ЭТАП / ДАТА</label><input id="f-phase"></div>
           <div class="form-field"><label>НАЗВАНИЕ ПРОЕКТА</label><input id="f-title"></div>
           <div class="form-field"><label>ОПИСАНИЕ</label><textarea id="f-desc"></textarea></div>
-          <div class="form-field"><label>СТАТУС</label>
-            <select id="f-released">
-              <option value="false">В планах / В разработке</option>
-              <option value="true">Уже вышел</option>
-            </select>
-          </div>
-          <div class="form-field"><label>ПОРЯДОК СОРТИРОВКИ (ЧИСЛО: 1, 2, 3...)</label><input id="f-order" type="number" value="1"></div>
-        `;
+          <div class="form-field"><label>СТАТУС</label><select id="f-released"><option value="false">В планах</option><option value="true">Уже вышел</option></select></div>
+          <div class="form-field"><label>ПОРЯДОК (1, 2, 3...)</label><input id="f-order" type="number" value="1"></div>`;
       } else if (type === 'commands') {
         title.textContent = 'ОТВЕТ ДЛЯ ПАНЕЛИ';
         fields.innerHTML = `
-          <div class="form-field"><label>КЛЮЧЕВОЕ СЛОВО ИЛИ ФРАЗА</label><input id="f-keyword" placeholder="например: секрет или дата выхода"></div>
-          <div class="form-field"><label>ОТВЕТ ТЕРМИНАЛА</label><textarea id="f-response"></textarea></div>
-        `;
+          <div class="form-field"><label>КЛЮЧЕВОЕ СЛОВО</label><input id="f-keyword"></div>
+          <div class="form-field"><label>ОТВЕТ ТЕРМИНАЛА</label><textarea id="f-response"></textarea></div>`;
       }
-
       document.getElementById('admin-modal').classList.add('open');
     }
 
     async function submitAdminForm() {
       playClick(820, 0.06);
-      let res;
+      let table = currentAdminType === 'commands' ? 'terminal_commands' : currentAdminType;
+      let payload = {};
 
       if (currentAdminType === 'news') {
-        res = await db.from('news').insert([{
+        payload = {
           tag: document.getElementById('f-tag').value.trim(),
           title: document.getElementById('f-title').value.trim(),
           summary: document.getElementById('f-summary').value.trim(),
           content: document.getElementById('f-content').value.trim()
-        }]);
-        if (!res.error) await loadNews();
+        };
       } else if (currentAdminType === 'games') {
-        res = await db.from('games').insert([{
+        payload = {
           title: document.getElementById('f-title').value.trim(),
           status: document.getElementById('f-status').value.trim(),
           description: document.getElementById('f-desc').value.trim(),
           url: document.getElementById('f-url').value.trim()
-        }]);
-        if (!res.error) await loadGames();
+        };
       } else if (currentAdminType === 'roadmap') {
-        res = await db.from('roadmap').insert([{
+        payload = {
           phase: document.getElementById('f-phase').value.trim(),
           title: document.getElementById('f-title').value.trim(),
           description: document.getElementById('f-desc').value.trim(),
           is_released: document.getElementById('f-released').value === 'true',
           sort_order: Number(document.getElementById('f-order').value) || 0
-        }]);
-        if (!res.error) await loadRoadmap();
+        };
       } else if (currentAdminType === 'commands') {
-        res = await db.from('terminal_commands').insert([{
+        payload = {
           keyword: document.getElementById('f-keyword').value.trim(),
           response: document.getElementById('f-response').value.trim()
-        }]);
-        if (!res.error) await loadCommands();
+        };
       }
 
-      if (res?.error) {
-        alert('Ошибка доступа: ' + res.error.message);
+      const { error } = await sbFetch(table, {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+
+      if (error) {
+        alert('Ошибка: ' + error);
       } else {
         closeModals();
+        if (currentAdminType === 'news') await loadNews();
+        if (currentAdminType === 'games') await loadGames();
+        if (currentAdminType === 'roadmap') await loadRoadmap();
+        if (currentAdminType === 'commands') await loadCommands();
       }
     }
 
     async function deleteItem(table, id) {
-      if (!confirm('Удалить эту запись из базы?')) return;
+      if (!confirm('Удалить запись?')) return;
       playClick(400, 0.06);
-      const { error } = await db.from(table).delete().eq('id', id);
-      if (error) {
-        alert('Ошибка удаления: ' + error.message);
-      } else {
+      const { error } = await sbFetch(`${table}?id=eq.${id}`, { method: 'DELETE' });
+      if (error) alert('Ошибка удаления: ' + error);
+      else {
         if (table === 'news') await loadNews();
         if (table === 'games') await loadGames();
         if (table === 'roadmap') await loadRoadmap();
@@ -849,7 +639,7 @@
 
     function escapeHtml(str) {
       if (!str) return '';
-      return str.replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+      return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
     }
 
     initApp();
