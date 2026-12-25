@@ -16,14 +16,14 @@ async function initApp() {
     if (results.some(r => r.data && r.data.length > 0)) { await showBanScreen(); return; }
 
     if (currentUserId) {
-   sbFetch('rpc/log_user_visit', {
-     method: 'POST',
-     body: JSON.stringify({
-       p_id: currentUserId,
-       p_username: currentUserObj.username || '',
-       p_first_name: currentUserObj.first_name || 'Игрок'
-     })
-   });
+      sbFetch('rpc/log_user_visit', {
+        method: 'POST',
+        body: JSON.stringify({
+          p_id: currentUserId,
+          p_username: currentUserObj.username || '',
+          p_first_name: currentUserObj.first_name || 'Игрок'
+        })
+      });
       document.getElementById('admin-badge').textContent = 'ГОСТЬ // ID:' + currentUserId;
       const { data } = await sbFetch('rpc/is_admin_user', { method: 'POST', body: JSON.stringify({ check_id: currentUserId }) });
       if (data === true) {
