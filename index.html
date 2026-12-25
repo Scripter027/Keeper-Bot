@@ -388,15 +388,19 @@
         return;
       }
 
-      if (currentUserId) {
-        const { data } = await sbFetch(`admins?select=telegram_id&telegram_id=eq.${currentUserId}`);
-        if (data && data.length > 0) {
-          isAdmin = true;
-          document.getElementById('admin-badge').textContent = 'ADMIN // ID:' + currentUserId;
-          document.getElementById('admin-badge').style.opacity = '1';
-          document.querySelectorAll('.admin-only').forEach(el => el.style.display = 'inline-block');
-        }
-      }
+   if (currentUserId) {
+     document.getElementById('admin-badge').textContent = 'ГОСТЬ // ID:' + currentUserId;
+     const { data } = await sbFetch(`admins?select=telegram_id&telegram_id=eq.${currentUserId}`);
+     if (data && data.length > 0) {
+       isAdmin = true;
+       document.getElementById('admin-badge').textContent = 'ADMIN // ID:' + currentUserId;
+       document.getElementById('admin-badge').style.opacity = '1';
+       document.querySelectorAll('.admin-only').forEach(el => el.style.display = 'inline-block');
+     }
+   } else {
+     document.getElementById('admin-badge').textContent = 'ОТКРОЙТЕ ЧЕРЕЗ КНОПКУ БОТА';
+   }
+
 
       await Promise.all([loadNews(), loadGames(), loadRoadmap(), loadCommands()]);
     }
