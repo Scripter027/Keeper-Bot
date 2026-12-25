@@ -222,7 +222,6 @@
       gap: 8px;
     }
 
-    /* Экран блокировки */
     #ban-screen {
       position: fixed;
       inset: 0;
@@ -266,7 +265,6 @@
 </head>
 <body>
 
-  <!-- ЭКРАН БЛОКИРОВКИ -->
   <div id="ban-screen">
     <img id="ban-screen-img" style="display:none;" alt="access denied" />
     <div class="ban-title">ТЕБЕ ЗДЕСЬ НЕ МЕСТО</div>
@@ -368,15 +366,15 @@
       </div>
 
       <div class="form-field" style="margin-top:6px;">
-        <label>ЗАБАНИТЬ ПО ID ВРУЧНУЮ</label>
+        <label>ЗАБАНИТЬ ПО @USERNAME ИЛИ ID</label>
         <div style="display:flex; gap:6px;">
-          <input type="number" id="manual-ban-id" placeholder="Telegram ID" style="flex:1;">
-          <button class="crt-btn btn-small btn-danger" style="margin:0;" onclick="banManualId()">БАН</button>
+          <input type="text" id="manual-ban-input" placeholder="@username или ID" style="flex:1;">
+          <button class="crt-btn btn-small btn-danger" style="margin:0;" onclick="banManualTarget()">БАН</button>
         </div>
       </div>
 
       <div class="form-field">
-        <label>ПОСЕТИТЕЛИ ПРИЛОЖЕНИЯ</label>
+        <label>СПИСОК ПОЛЬЗОВАТЕЛЕЙ И БАНОВ</label>
         <div id="users-list-container" style="display:flex; flex-direction:column; gap:6px;">Загрузка...</div>
       </div>
 
@@ -423,6 +421,7 @@
 
     let currentUserObj = getTgUser();
     let currentUserId = currentUserObj?.id || 0;
+    let currentUsername = (currentUserObj?.username || '').toLowerCase();
     let isAdmin = false;
     let adminPin = sessionStorage.getItem('keeper_admin_pin') || '';
     let pendingAction = null;
@@ -568,52 +567,64 @@
       });
     });
 
+    async function showBanScreen() {
+      const { data: imgData } = await sbFetch(`app_settings?select=value&key=eq.ban_image`);
+      if (imgData && imgData.length > 0 && imgData[0].value) {
+        const banImg = document.getElementById('ban-screen-img');
+        banImg.src = imgData[0].value;
+        banImg.style.display = 'block';
+      }
+      document.getElementById('ban-screen').style.display = 'flex';
+    }
+
     async function initApp() {
       currentUserObj = getTgUser();
       currentUserId = currentUserObj?.id || 0;
+      currentUsername = (currentUserObj?.username || '').toLowerCase();
 
       if (SUPABASE_KEY.includes('ВСТАВЬ_СЮДА')) {
         document.getElementById('news-list').innerHTML = '<div class="crt-box card">Вставьте ключ SUPABASE_KEY в код index.html.</div>';
         return;
       }
 
-      if (currentUserId) {
-        // 1. Проверяем, не забанен ли пользователь
-        const { data: banCheck } = await sbFetch(`banned_users?select=telegram_id&telegram_id=eq.${currentUserId}`);
-        if (banCheck && banCheck.length > 0) {
-          const { data: imgData } = await sbFetch(`app_settings?select=value&key=eq.ban_image`);
-          if (imgData && imgData.length > 0 && imgData[0].value) {
-            const banImg = document.getElementById('ban-screen-img');
-            banImg.src = imgData[0].value;
-            banImg.style.display = 'block';
-          }
-          document.getElementById('ban-screen').style.display = 'flex';
+      if (currentUserId || currentUsername) {
+        // 1. Проверяем бан по ID или по @username
+        const checks = [];
+        if (currentUserId) checks.push(sbFetch(`banned_users?select=telegram_id&telegram_id=eq.${currentUserId}`));
+        if (currentUsername) checks.push(sbFetch(`banned_usernames?select=username&username=eq.${encodeURIComponent(currentUsername)}`));
+
+        const results = await Promise.all(checks);
+        const isBanned = results.some(r => r.data && r.data.length > 0);
+        if (isBanned) {
+          await showBanScreen();
           return;
         }
 
-        // 2. Записываем визит пользователя в базу для списка в админке
-        sbFetch('app_users', {
-          method: 'POST',
-          headers: { 'Prefer': 'resolution=merge-duplicates' },
-          body: JSON.stringify({
-            telegram_id: currentUserId,
-            username: currentUserObj.username || '',
-            first_name: currentUserObj.first_name || 'Игрок',
-            last_seen: new Date().toISOString()
-          })
-        });
+        // 2. Записываем визит пользователя
+        if (currentUserId) {
+          sbFetch('app_users', {
+            method: 'POST',
+            headers: { 'Prefer': 'resolution=merge-duplicates' },
+            body: JSON.stringify({
+              telegram_id: currentUserId,
+              username: currentUserObj.username || '',
+              first_name: currentUserObj.first_name || 'Игрок',
+              last_seen: new Date().toISOString()
+            })
+          });
 
-        // 3. Проверяем админа
-        document.getElementById('admin-badge').textContent = 'ГОСТЬ // ID:' + currentUserId;
-        const { data } = await sbFetch('rpc/is_admin_user', {
-          method: 'POST',
-          body: JSON.stringify({ check_id: currentUserId })
-        });
-        if (data === true) {
-          isAdmin = true;
-          document.getElementById('admin-badge').textContent = 'ADMIN // ЗАЩИЩЕНО [ПИН]';
-          document.getElementById('admin-badge').style.opacity = '1';
-          document.querySelectorAll('.admin-only').forEach(el => el.style.display = 'inline-block');
+          // 3. Проверяем права админа
+          document.getElementById('admin-badge').textContent = 'ГОСТЬ // ID:' + currentUserId;
+          const { data } = await sbFetch('rpc/is_admin_user', {
+            method: 'POST',
+            body: JSON.stringify({ check_id: currentUserId })
+          });
+          if (data === true) {
+            isAdmin = true;
+            document.getElementById('admin-badge').textContent = 'ADMIN // ЗАЩИЩЕНО [ПИН]';
+            document.getElementById('admin-badge').style.opacity = '1';
+            document.querySelectorAll('.admin-only').forEach(el => el.style.display = 'inline-block');
+          }
         }
       } else {
         document.getElementById('admin-badge').textContent = 'ГОСТЕВОЙ РЕЖИМ';
@@ -622,7 +633,6 @@
       await Promise.all([loadNews(), loadGames(), loadRoadmap(), loadCommands()]);
     }
 
-    // Управление банами
     function openBanManager() {
       playClick(680);
       requirePin(async () => {
@@ -635,9 +645,10 @@
       const container = document.getElementById('users-list-container');
       container.innerHTML = 'Загрузка списка...';
 
-      const [usersRes, bannedRes, imgRes] = await Promise.all([
+      const [usersRes, bannedIdRes, bannedUnameRes, imgRes] = await Promise.all([
         sbFetch('app_users?select=*&order=last_seen.desc'),
         sbFetch('banned_users?select=telegram_id'),
+        sbFetch('banned_usernames?select=username'),
         sbFetch('app_settings?select=value&key=eq.ban_image')
       ]);
 
@@ -656,24 +667,40 @@
         preview.style.display = 'block';
       }
 
-      const bannedIds = new Set((bannedRes.data || []).map(b => b.telegram_id));
+      const bannedIds = new Set((bannedIdRes.data || []).map(b => b.telegram_id));
+      const bannedUnames = new Set((bannedUnameRes.data || []).map(b => b.username.toLowerCase()));
       const users = usersRes.data || [];
 
-      // Добавляем тех, кто забанен вручную, даже если ещё не заходил
-      bannedIds.forEach(bId => {
-        if (!users.find(u => u.telegram_id === bId)) {
-          users.push({ telegram_id: bId, first_name: 'Добавлен вручную', username: '' });
+      let html = '';
+
+      // Показываем юзернеймы, забаненные вручную (которые ещё не заходили в приложение)
+      bannedUnames.forEach(uname => {
+        const alreadyInUsers = users.some(u => (u.username || '').toLowerCase() === uname);
+        if (!alreadyInUsers) {
+          html += `
+            <div class="user-row">
+              <div>@${escapeHtml(uname)}<br><span style="opacity:0.6">Ожидает входа (бан по юзу)</span></div>
+              <button class="crt-btn btn-small" style="margin:0;" onclick="unbanUsername('${escapeHtml(uname)}')">РАЗБАН</button>
+            </div>`;
         }
       });
 
-      if (!users.length) {
-        container.innerHTML = 'Пока никто не заходил.';
-        return;
-      }
+      // Показываем ID, забаненные вручную
+      bannedIds.forEach(bId => {
+        if (!users.find(u => u.telegram_id === bId)) {
+          html += `
+            <div class="user-row">
+              <div>ID: ${bId}<br><span style="opacity:0.6">Бан по ID</span></div>
+              <button class="crt-btn btn-small" style="margin:0;" onclick="toggleUserBan(${bId}, '', false)">РАЗБАН</button>
+            </div>`;
+        }
+      });
 
-      container.innerHTML = users.map(u => {
+      // Показываем всех посетителей
+      html += users.map(u => {
         const isMe = u.telegram_id === currentUserId;
-        const isBanned = bannedIds.has(u.telegram_id);
+        const unameLow = (u.username || '').toLowerCase();
+        const isBanned = bannedIds.has(u.telegram_id) || (unameLow && bannedUnames.has(unameLow));
         const label = `${escapeHtml(u.first_name)} ${u.username ? '(@' + escapeHtml(u.username) + ')' : ''}<br><span style="opacity:0.6">ID: ${u.telegram_id}</span>`;
         if (isMe) {
           return `<div class="user-row"><div>${label}</div><span style="opacity:0.6">[ВЫ]</span></div>`;
@@ -682,11 +709,13 @@
           <div class="user-row">
             <div>${label}</div>
             ${isBanned
-              ? `<button class="crt-btn btn-small" style="margin:0;" onclick="toggleUserBan(${u.telegram_id}, false)">РАЗБАН</button>`
-              : `<button class="crt-btn btn-small btn-danger" style="margin:0;" onclick="toggleUserBan(${u.telegram_id}, true)">БАН</button>`
+              ? `<button class="crt-btn btn-small" style="margin:0;" onclick="toggleUserBan(${u.telegram_id}, '${escapeHtml(unameLow)}', false)">РАЗБАН</button>`
+              : `<button class="crt-btn btn-small btn-danger" style="margin:0;" onclick="toggleUserBan(${u.telegram_id}, '${escapeHtml(unameLow)}', true)">БАН</button>`
             }
           </div>`;
       }).join('');
+
+      container.innerHTML = html || 'Пока никто не заходил.';
     }
 
     async function saveBanImage() {
@@ -704,25 +733,50 @@
       else alert('Картинка для забаненных сохранена!');
     }
 
-    async function toggleUserBan(targetId, doBan) {
+    async function toggleUserBan(targetId, targetUname, doBan) {
       playClick(500, 0.05);
       if (doBan) {
-        await sbFetch('banned_users', {
-          method: 'POST',
-          headers: { 'Prefer': 'resolution=merge-duplicates' },
-          body: JSON.stringify({ telegram_id: targetId })
-        });
+        if (targetId) {
+          await sbFetch('banned_users', {
+            method: 'POST',
+            headers: { 'Prefer': 'resolution=merge-duplicates' },
+            body: JSON.stringify({ telegram_id: targetId })
+          });
+        }
+        if (targetUname) {
+          await sbFetch('banned_usernames', {
+            method: 'POST',
+            headers: { 'Prefer': 'resolution=merge-duplicates' },
+            body: JSON.stringify({ username: targetUname.toLowerCase() })
+          });
+        }
       } else {
-        await sbFetch(`banned_users?telegram_id=eq.${targetId}`, { method: 'DELETE' });
+        if (targetId) await sbFetch(`banned_users?telegram_id=eq.${targetId}`, { method: 'DELETE' });
+        if (targetUname) await sbFetch(`banned_usernames?username=eq.${encodeURIComponent(targetUname.toLowerCase())}`, { method: 'DELETE' });
       }
       await refreshBanList();
     }
 
-    async function banManualId() {
-      const val = Number(document.getElementById('manual-ban-id').value.trim());
-      if (!val || val === currentUserId) return;
-      document.getElementById('manual-ban-id').value = '';
-      await toggleUserBan(val, true);
+    async function unbanUsername(uname) {
+      playClick(500, 0.05);
+      await sbFetch(`banned_usernames?username=eq.${encodeURIComponent(uname.toLowerCase())}`, { method: 'DELETE' });
+      await refreshBanList();
+    }
+
+    async function banManualTarget() {
+      const raw = document.getElementById('manual-ban-input').value.trim();
+      if (!raw) return;
+      document.getElementById('manual-ban-input').value = '';
+
+      if (/^\d+$/.test(raw)) {
+        const numId = Number(raw);
+        if (numId === currentUserId) return;
+        await toggleUserBan(numId, '', true);
+      } else {
+        const cleanUname = raw.replace(/^@+/, '').toLowerCase();
+        if (!cleanUname || cleanUname === currentUsername) return;
+        await toggleUserBan(0, cleanUname, true);
+      }
     }
 
     async function loadNews() {
