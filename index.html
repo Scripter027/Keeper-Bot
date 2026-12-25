@@ -272,7 +272,7 @@
 
   <footer>
     <button class="circle-btn glow-text" onclick="showHelpModal()">?</button>
-    <span id="admin-badge" style="opacity:0.6; font-size:11px;">ГОСТЕВОЙ ДОСТУП</span>
+    <span id="admin-badge" style="opacity:0.6; font-size:11px;">ИНИЦИАЛИЗАЦИЯ...</span>
     <button id="sound-toggle" class="nav-btn" style="padding: 6px 10px;" onclick="toggleSound()">ЗВУК: ВКЛ</button>
   </footer>
 
@@ -296,10 +296,10 @@
 
   <script>
     // ==========================================
-    // ВСТАВЬ СВОЙ КЛЮЧ SUPABASE В СТРОКУ НИЖЕ:
+    // ВСТАВЬ СЮДА СВОЙ КЛЮЧ SUPABASE (anon public):
     // ==========================================
     const SUPABASE_URL = 'https://qqxcmsnkvzoiuyxjrzbd.supabase.co';
-    const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFxeGNtc25rdnpvaXV5eGpyemJkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgxNDc3MDUsImV4cCI6MjExMzcyMzcwNX0.Q1BizM5lXj6q8FKYbwWeh7LBSaa5WbYldFFMHlxqknk';
+    const SUPABASE_KEY = 'sb_publishable_DDNIXhC70i451bAEDq1E3g_GWodgHF6';
 
     const tg = window.Telegram?.WebApp;
     if (tg) {
@@ -308,18 +308,22 @@
       try { tg.setHeaderColor('#030703'); tg.setBackgroundColor('#030703'); } catch(e) {}
     }
 
-function getTgUserId() {
-  const w = window.Telegram?.WebApp;
-  if (w?.initDataUnsafe?.user?.id) return w.initDataUnsafe.user.id;
-  try {
-    const params = new URLSearchParams(w?.initData || window.location.hash.slice(1) || window.location.search);
-    const userStr = params.get('user') || new URLSearchParams(params.get('tgWebAppData') || '').get('user');
-    if (userStr) return JSON.parse(userStr).id;
-  } catch (e) {}
-  return 0;
-}
-let currentUserId = getTgUserId();
+    function getTgUserId() {
+      const w = window.Telegram?.WebApp;
+      if (w?.initDataUnsafe?.user?.id) return w.initDataUnsafe.user.id;
+      try {
+        const params = new URLSearchParams(w?.initData || window.location.hash.slice(1) || window.location.search);
+        const userStr = params.get('user') || new URLSearchParams(params.get('tgWebAppData') || '').get('user');
+        if (userStr) return JSON.parse(userStr).id;
+      } catch (e) {}
+      return 0;
+    }
 
+    let currentUserId = getTgUserId();
+    let isAdmin = false;
+    let soundEnabled = true;
+    let cache = { news: [], games: [], roadmap: [], commands: [] };
+    let currentAdminType = '';
 
     async function sbFetch(path, options = {}) {
       const controller = new AbortController();
@@ -390,23 +394,24 @@ let currentUserId = getTgUserId();
     });
 
     async function initApp() {
-      currentUserId = getTgUserId(); // <-- ВОТ СЮДА, САМОЙ ПЕРВОЙ СТРОЧКОЙ ВНУТРИ initApp()
+      currentUserId = getTgUserId();
       if (SUPABASE_KEY.includes('https://qqxcmsnkvzoiuyxjrzbd.supabase.co')) {
+        document.getElementById('news-list').innerHTML = '<div class="crt-box card">Вставьте ключ SUPABASE_KEY в код index.html.</div>';
+        return;
+      }
 
-
-   if (currentUserId) {
-     document.getElementById('admin-badge').textContent = 'ГОСТЬ // ID:' + currentUserId;
-     const { data } = await sbFetch(`admins?select=telegram_id&telegram_id=eq.${currentUserId}`);
-     if (data && data.length > 0) {
-       isAdmin = true;
-       document.getElementById('admin-badge').textContent = 'ADMIN // ID:' + currentUserId;
-       document.getElementById('admin-badge').style.opacity = '1';
-       document.querySelectorAll('.admin-only').forEach(el => el.style.display = 'inline-block');
-     }
-   } else {
-     document.getElementById('admin-badge').textContent = 'ОТКРОЙТЕ ЧЕРЕЗ КНОПКУ БОТА';
-   }
-
+      if (currentUserId) {
+        document.getElementById('admin-badge').textContent = 'ГОСТЬ // ID:' + currentUserId;
+        const { data } = await sbFetch(`admins?select=telegram_id&telegram_id=eq.${currentUserId}`);
+        if (data && data.length > 0) {
+          isAdmin = true;
+          document.getElementById('admin-badge').textContent = 'ADMIN // ID:' + currentUserId;
+          document.getElementById('admin-badge').style.opacity = '1';
+          document.querySelectorAll('.admin-only').forEach(el => el.style.display = 'inline-block');
+        }
+      } else {
+        document.getElementById('admin-badge').textContent = 'ОТКРОЙТЕ ЧЕРЕЗ КНОПКУ БОТА';
+      }
 
       await Promise.all([loadNews(), loadGames(), loadRoadmap(), loadCommands()]);
     }
