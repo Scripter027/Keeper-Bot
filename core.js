@@ -199,6 +199,34 @@ async function refreshBanList() {
   const bannedIds = new Set((bannedIdRes.data || []).map(b => b.telegram_id));
   const bannedUnames = new Set((bannedUnameRes.data || []).map(b => b.username.toLowerCase()));
   const users = usersRes.data || [];
+  let html = `<div style="font-size:11px; opacity:0.75; margin-bottom:4px;">ВСЕГО ПОСЕТИТЕЛЕЙ: ${users.length}</div>`;
+
+  bannedUnames.forEach(uname => {
+    if (!users.some(u => (u.username || '').toLowerCase() === uname)) {
+      html += `<div class="user-row"><div><strong>@${escapeHtml(uname)}</strong><br><span style="opacity:0.6">Ожидает входа (бан по юзу)</span></div><button class="crt-btn btn-small" style="margin:0;" onclick="unbanUsername('${escapeHtml(uname)}')">РАЗБАН</button></div>`;
+    }
+  });
+  bannedIds.forEach(bId => {
+    if (!users.find(u => u.telegram_id === bId)) {
+      html += `<div class="user-row"><div><strong>ID: ${bId}</strong><br><span style="opacity:0.6">Бан по ID</span></div><button class="crt-btn btn-small" style="margin:0;" onclick="toggleUserBan(${bId}, '', false)">РАЗБАН</button></div>`;
+    }
+  });
+  html += users.map(u => {
+    const unameLow = (u.username || '').toLowerCase();
+    const isBanned = bannedIds.has(u.telegram_id) || (unameLow && bannedUnames.has(unameLow));
+    const unameText = u.username ? `@${escapeHtml(u.username)}` : '[без @username]';
+    const seenDate = u.last_seen ? new Date(u.last_seen).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+    const label = `<strong>${unameText}</strong> — ${escapeHtml(u.first_name)}<br><span style="opacity:0.6">ID: ${u.telegram_id}${seenDate ? ' // Был: ' + seenDate : ''}</span>`;
+    if (u.telegram_id === currentUserId) return `<div class="user-row"><div>${label}</div><span style="opacity:0.6">[ВЫ]</span></div>`;
+    return `<div class="user-row"><div>${label}</div>${isBanned ? `<button class="crt-btn btn-small" style="margin:0;" onclick="toggleUserBan(${u.telegram_id}, '${escapeHtml(unameLow)}', false)">РАЗБАН</button>` : `<button class="crt-btn btn-small btn-danger" style="margin:0;" onclick="toggleUserBan(${u.telegram_id}, '${escapeHtml(unameLow)}', true)">БАН</button>`}</div>`;
+  }).join('');
+
+  container.innerHTML = html || 'Пока никто не заходил.';
+}
+
+  const bannedIds = new Set((bannedIdRes.data || []).map(b => b.telegram_id));
+  const bannedUnames = new Set((bannedUnameRes.data || []).map(b => b.username.toLowerCase()));
+  const users = usersRes.data || [];
   let html = '';
 
   bannedUnames.forEach(uname => {
