@@ -2,7 +2,7 @@ let reactionsList = [];
 let typingTimer = null;
 let studioInfo = {
   title: 'KEEPER ENTERTAINMENT',
-  desc: 'Независимая игровая студия. Создаём атмосферные миры и интерактивные истории.\n\n• НОВОСТИ — статьи и патчи.\n• ИГРЫ — проекты студии.\n• ДОРОГА — хронология и планы.\n• ПАНЕЛЬ — консоль для вопросов и секретных ключей.',
+  desc: 'Независимая игровая студия. Создаём атмосферные миры и интерактивные истории.\n\n• НОВОСТИ — статьи и патчи.\n• ИГРЫ — проекты студии.\n• ДОРОГА — хронология и планы.\n• ПАНЕЛЬ — нейро-консоль студии.',
   links: ''
 };
 
@@ -32,12 +32,11 @@ async function initApp() {
           p_first_name: currentUserObj.first_name || 'Игрок'
         })
       });
-      document.getElementById('admin-badge').textContent = 'ГОСТЬ // ID:' + currentUserId;
+      document.getElementById('admin-badge').textContent = 'GUEST // ID:' + currentUserId;
       const { data } = await sbFetch('rpc/is_admin_user', { method: 'POST', body: JSON.stringify({ check_id: currentUserId }) });
       if (data === true) {
         isAdmin = true;
-        document.getElementById('admin-badge').textContent = 'ADMIN // ЗАЩИЩЕНО [ПИН]';
-        document.getElementById('admin-badge').style.opacity = '1';
+        document.getElementById('admin-badge').textContent = 'ADMIN // PIN-LOCKED';
         document.querySelectorAll('.admin-only').forEach(el => el.style.display = 'inline-block');
       }
     }
@@ -48,15 +47,20 @@ async function initApp() {
 
   await Promise.all([loadReactions(), loadStudioInfo()]);
   await Promise.all([loadNews(), loadGames(), loadRoadmap(), loadCommands()]);
+  updateHudStats();
+}
+
+function updateHudStats() {
+  const pubGames = cache.games.filter(x => !x.is_draft).length;
+  const pubNews = cache.news.filter(x => !x.is_draft).length;
+  const el = document.getElementById('hud-stats');
+  if (el) el.textContent = `ПРОЕКТОВ: ${pubGames} // ЗАПИСЕЙ: ${pubNews}`;
 }
 
 async function loadStudioInfo() {
   const { data } = await sbFetch('app_settings?select=value&key=eq.studio_info');
   if (data && data[0]?.value) {
-    try {
-      const parsed = JSON.parse(data[0].value);
-      studioInfo = { ...studioInfo, ...parsed };
-    } catch (e) {}
+    try { studioInfo = { ...studioInfo, ...JSON.parse(data[0].value) }; } catch (e) {}
   }
 }
 
@@ -89,16 +93,15 @@ async function toggleReaction(type, id) {
 function isFreshItem(item) {
   if (item.is_draft) return false;
   const dt = new Date(item.publish_at || item.created_at).getTime();
-  const now = Date.now();
-  return dt <= now && (now - dt) < 48 * 3600 * 1000;
+  return dt <= Date.now() && (Date.now() - dt) < 48 * 3600 * 1000;
 }
 
 function renderStatusBadge(item) {
   if (!isAdmin) return '';
-  if (item.is_draft) return '<div class="badge-draft">[ЧЕРНОВИК // СКРЫТО ОТ ИГРОКОВ]</div>';
+  if (item.is_draft) return '<div class="badge-draft">[ЧЕРНОВИК // СКРЫТО]</div>';
   if (item.publish_at && new Date(item.publish_at) > new Date()) {
     const str = new Date(item.publish_at).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-    return `<div class="badge-draft">[ПЛАН: ${str} // ОЖИДАЕТ ВЫХОДА]</div>`;
+    return `<div class="badge-draft">[ПЛАН: ${str}]</div>`;
   }
   return '';
 }
@@ -108,6 +111,7 @@ async function loadNews() {
   if (error) { document.getElementById('news-list').innerHTML = `<div class="crt-box card">Ошибка: ${escapeHtml(error)}</div>`; return; }
   cache.news = data || [];
   renderNewsList();
+  updateHudStats();
 }
 
 function renderNewsList() {
@@ -115,8 +119,9 @@ function renderNewsList() {
   if (!cache.news.length) { container.innerHTML = '<div class="crt-box card">Записей пока нет.</div>'; return; }
   container.innerHTML = cache.news.map(item => {
     const d = item.publish_at ? new Date(item.publish_at) : new Date(item.created_at);
+    const mins = Math.max(1, Math.ceil((item.content || '').length / 600));
     const newBadge = isFreshItem(item) ? '<span class="badge-new">NEW</span>' : '';
-    return `<div class="crt-box card" style="margin-bottom:10px" onclick="openNews(${item.id})">${renderStatusBadge(item)}<div class="card-meta"><span>${newBadge}[${escapeHtml(item.tag)}]</span><span>👁 ${item.views || 0} // ${d.toLocaleDateString('ru-RU')}</span></div><div class="card-title glow-text">${escapeHtml(item.title)}</div><div class="card-desc">${escapeHtml(item.summary)}</div><div class="admin-actions" onclick="event.stopPropagation()">${renderReactionBtn('news', item.id, 'ПОДДЕРЖАТЬ')}${isAdmin ? `<button class="crt-btn btn-small" style="margin:0" onclick="openAdminModal('news', ${item.id})">ИЗМЕНИТЬ</button><button class="crt-btn btn-small btn-danger" style="margin:0" onclick="deleteItem('news', ${item.id})">УДАЛИТЬ</button>` : ''}</div></div>`;
+    return `<div class="crt-box card" style="margin-bottom:12px" onclick="openNews(${item.id})">${renderStatusBadge(item)}<div class="card-meta"><span>${newBadge}<span class="tag-pill">${escapeHtml(item.tag)}</span></span><span>~${mins} МИН • 👁 ${item.views || 0} • ${d.toLocaleDateString('ru-RU')}</span></div><div class="card-title glow-text">${escapeHtml(item.title)}</div><div class="card-desc">${escapeHtml(item.summary)}</div><div class="admin-actions" onclick="event.stopPropagation()">${renderReactionBtn('news', item.id, 'ПОДДЕРЖАТЬ')}${isAdmin ? `<button class="crt-btn btn-small" style="margin:0" onclick="openAdminModal('news', ${item.id})">ИЗМЕНИТЬ</button><button class="crt-btn btn-small btn-danger" style="margin:0" onclick="deleteItem('news', ${item.id})">УДАЛИТЬ</button>` : ''}</div></div>`;
   }).join('');
 }
 
@@ -125,6 +130,7 @@ async function loadGames() {
   if (error) { document.getElementById('games-list').innerHTML = `<div class="crt-box card">Ошибка: ${escapeHtml(error)}</div>`; return; }
   cache.games = data || [];
   renderGamesList();
+  updateHudStats();
 }
 
 function renderGamesList() {
@@ -132,7 +138,7 @@ function renderGamesList() {
   if (!cache.games.length) { container.innerHTML = '<div class="crt-box card">Список игр пуст.</div>'; return; }
   container.innerHTML = cache.games.map(g => {
     const newBadge = isFreshItem(g) ? '<span class="badge-new">NEW</span>' : '';
-    return `<div class="crt-box card" style="margin-bottom:10px">${renderStatusBadge(g)}${g.image_url ? `<img src="${g.image_url}" class="game-cover" alt="cover" />` : ''}<div class="card-meta"><span>${newBadge}СТАТУС: ${escapeHtml(g.status)}</span></div><div class="card-title glow-text">${escapeHtml(g.title)}</div><div class="card-desc">${escapeHtml(g.description)}</div><div class="admin-actions">${renderReactionBtn('games', g.id, 'ОГОНЬ')}${g.url ? `<button class="crt-btn btn-small" style="margin:0" onclick="openGameLink('${escapeHtml(g.url)}')">ОТКРЫТЬ ПРОЕКТ</button>` : ''}${isAdmin ? `<button class="crt-btn btn-small" style="margin:0" onclick="openAdminModal('games', ${g.id})">ИЗМЕНИТЬ</button><button class="crt-btn btn-small btn-danger" style="margin:0" onclick="deleteItem('games', ${g.id})">УДАЛИТЬ</button>` : ''}</div></div>`;
+    return `<div class="crt-box card" style="margin-bottom:12px">${renderStatusBadge(g)}${g.image_url ? `<img src="${g.image_url}" class="game-cover" alt="cover" />` : ''}<div class="card-meta"><span>${newBadge}<span class="tag-pill">${escapeHtml(g.status)}</span></span></div><div class="card-title glow-text">${escapeHtml(g.title)}</div><div class="card-desc">${escapeHtml(g.description)}</div><div class="admin-actions">${renderReactionBtn('games', g.id, 'ОГОНЬ')}${g.url ? `<button class="crt-btn btn-small" style="margin:0" onclick="openGameLink('${escapeHtml(g.url)}')">ЗАПУСТИТЬ</button>` : ''}${isAdmin ? `<button class="crt-btn btn-small" style="margin:0" onclick="openAdminModal('games', ${g.id})">ИЗМЕНИТЬ</button><button class="crt-btn btn-small btn-danger" style="margin:0" onclick="deleteItem('games', ${g.id})">УДАЛИТЬ</button>` : ''}</div></div>`;
   }).join('');
 }
 
@@ -142,7 +148,7 @@ async function loadRoadmap() {
   if (error) { container.innerHTML = `<div class="crt-box card">Ошибка: ${escapeHtml(error)}</div>`; return; }
   cache.roadmap = data || [];
   if (!cache.roadmap.length) { container.innerHTML = '<div class="crt-box card">Маршрут пока не задан.</div>'; return; }
-  container.innerHTML = cache.roadmap.map(r => `<div class="roadmap-item ${r.is_released ? 'released' : ''}" style="margin-bottom:12px"><div class="crt-box card">${renderStatusBadge(r)}<div class="card-meta"><span>${escapeHtml(r.phase)}</span><span>${r.is_released ? '[ВЫШЕЛ]' : '[В ПЛАНАХ]'}</span></div><div class="card-title glow-text">${escapeHtml(r.title)}</div><div class="card-desc">${escapeHtml(r.description)}</div>${isAdmin ? `<div class="admin-actions"><button class="crt-btn btn-small" style="margin:0" onclick="openAdminModal('roadmap', ${r.id})">ИЗМЕНИТЬ</button><button class="crt-btn btn-small btn-danger" style="margin:0" onclick="deleteItem('roadmap', ${r.id})">УДАЛИТЬ</button></div>` : ''}</div></div>`).join('');
+  container.innerHTML = cache.roadmap.map(r => `<div class="roadmap-item ${r.is_released ? 'released' : ''}" style="margin-bottom:14px"><div class="crt-box card">${renderStatusBadge(r)}<div class="card-meta"><span class="tag-pill">${escapeHtml(r.phase)}</span><span>${r.is_released ? '[ВЫШЕЛ]' : '[В ПЛАНАХ]'}</span></div><div class="card-title glow-text">${escapeHtml(r.title)}</div><div class="card-desc">${escapeHtml(r.description)}</div>${isAdmin ? `<div class="admin-actions"><button class="crt-btn btn-small" style="margin:0" onclick="openAdminModal('roadmap', ${r.id})">ИЗМЕНИТЬ</button><button class="crt-btn btn-small btn-danger" style="margin:0" onclick="deleteItem('roadmap', ${r.id})">УДАЛИТЬ</button></div>` : ''}</div></div>`).join('');
 }
 
 async function loadCommands() {
@@ -168,12 +174,12 @@ function appendUserLog(text) {
   const log = document.getElementById('terminal-log');
   const div = document.createElement('div');
   div.className = 'log-user';
-  div.textContent = `> ${text}`;
+  div.textContent = text;
   log.appendChild(div);
   log.scrollTop = log.scrollHeight;
 }
 
-function typeBotLog(text) {
+function typeBotLog(text, buttons = []) {
   if (typingTimer) clearInterval(typingTimer);
   const log = document.getElementById('terminal-log');
   const div = document.createElement('div');
@@ -181,19 +187,31 @@ function typeBotLog(text) {
   log.appendChild(div);
 
   let i = 0;
-  const step = text.length > 160 ? 3 : 1;
+  const step = text.length > 140 ? 3 : 1;
   typingTimer = setInterval(() => {
     i += step;
     if (i >= text.length) {
       div.textContent = text;
       clearInterval(typingTimer);
       typingTimer = null;
+      if (buttons.length > 0) {
+        const actWrap = document.createElement('div');
+        actWrap.className = 'bot-inline-actions';
+        buttons.forEach(b => {
+          const btn = document.createElement('button');
+          btn.className = 'chip-btn';
+          btn.textContent = b.label;
+          btn.onclick = b.onClick;
+          actWrap.appendChild(btn);
+        });
+        div.appendChild(actWrap);
+      }
     } else {
       div.textContent = text.slice(0, i) + '█';
       if (i % 4 === 0 && soundEnabled && audioCtx) {
         try {
           const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
-          osc.type = 'square'; osc.frequency.setValueAtTime(950, audioCtx.currentTime);
+          osc.type = 'square'; osc.frequency.setValueAtTime(960, audioCtx.currentTime);
           g.gain.setValueAtTime(0.012, audioCtx.currentTime);
           g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.015);
           osc.connect(g); g.connect(audioCtx.destination);
@@ -202,55 +220,41 @@ function typeBotLog(text) {
       }
     }
     log.scrollTop = log.scrollHeight;
-  }, 18);
+  }, 15);
 }
 
 function handleTerminalSubmit() {
   const input = document.getElementById('terminal-input');
   const raw = input.value.trim();
   if (!raw) return;
-  playClick(720, 0.045); appendUserLog(raw); input.value = '';
-  const q = raw.toLowerCase();
+  playClick(720, 0.045);
+  appendUserLog(raw);
+  input.value = '';
 
-  if (q === 'помощь' || q === 'help' || q === '?') {
-    typeBotLog('ДОСТУПНЫЕ КОМАНДЫ:\n- СТАТУС — состояние систем\n- ПОСЛЕДНЯЯ ИГРА — свежий релиз\n- СВЕЖАЯ НОВОСТЬ — крайний пост\n- ОЧИСТИТЬ — очистить экран');
+  if (!window.KeeperBrain) {
+    typeBotLog('ОШИБКА: Модуль brain.js не найден в репозитории.');
     return;
   }
-  if (q === 'очистить' || q === 'clear') {
+
+  const reply = window.KeeperBrain.process(raw, {
+    cache,
+    isAdmin,
+    userId: currentUserId,
+    userName: currentUserObj?.first_name || '',
+    studio: studioInfo,
+    openGame: openGameLink,
+    openNews: openNews,
+    openStudio: showHelpModal
+  });
+
+  if (reply.clear) {
     if (typingTimer) clearInterval(typingTimer);
     document.getElementById('terminal-log').innerHTML = '';
     return;
   }
-  if (q === 'статус' || q === 'status') {
-    typeBotLog(`НОВОСТЕЙ: ${cache.news.length}\nИГР: ${cache.games.length}\nЭТАПОВ ДОРОГИ: ${cache.roadmap.length}\nСИСТЕМА: АКТИВНА.`);
-    return;
-  }
-  if (q === 'последняя игра') {
-    const g = cache.games.find(x => !x.is_draft);
-    typeBotLog(g ? `[ПОСЛЕДНИЙ ПРОЕКТ: ${g.title.toUpperCase()}]\nСтатус: ${g.status}\n${g.description}` : 'В каталоге пока нет опубликованных игр.');
-    return;
-  }
-  if (q === 'свежая новость') {
-    const n = cache.news.find(x => !x.is_draft);
-    typeBotLog(n ? `[ПОСЛЕДНЯЯ НОВОСТЬ]\n${n.title}\n${n.summary}` : 'Новостей пока нет.');
-    return;
-  }
 
-  const exactCmd = cache.commands.find(c => q.includes(c.keyword.toLowerCase()));
-  if (exactCmd) { typeBotLog(exactCmd.response); return; }
-
-  const words = q.split(/\s+/).filter(w => w.length > 2);
-  for (const word of words) {
-    const g = cache.games.find(x => !x.is_draft && (x.title.toLowerCase().includes(word) || x.description.toLowerCase().includes(word)));
-    if (g) { typeBotLog(`[ПРОЕКТ: ${g.title.toUpperCase()}]\nСтатус: ${g.status}\n${g.description}`); return; }
-    const r = cache.roadmap.find(x => !x.is_draft && (x.title.toLowerCase().includes(word) || x.description.toLowerCase().includes(word)));
-    if (r) { typeBotLog(`[ДОРОГА // ${r.phase.toUpperCase()}]\n${r.title}: ${r.description}`); return; }
-    const n = cache.news.find(x => !x.is_draft && (x.title.toLowerCase().includes(word) || x.content.toLowerCase().includes(word)));
-    if (n) { typeBotLog(`[НОВОСТЬ]\n${n.title}: ${n.summary}`); return; }
-  }
-  typeBotLog('ЗАПРОС ОБРАБОТАН: Совпадений не найдено. Нажмите [ПОМОЩЬ].');
+  typeBotLog(reply.text, reply.buttons || []);
 }
-
 function openNews(id) {
   playClick(600);
   const item = cache.news.find(n => n.id === id);
@@ -341,10 +345,7 @@ function openAdminModal(type, id = null) {
 
     if (type === 'studio') {
       title.textContent = 'КАРТОЧКА О СТУДИИ';
-      fields.innerHTML = `
-        <div class="form-field"><label>НАЗВАНИЕ СТУДИИ</label><input id="f-st-title"></div>
-        <div class="form-field"><label>ОПИСАНИЕ И ИНФОРМАЦИЯ</label><textarea id="f-st-desc" style="min-height:120px;"></textarea></div>
-        <div class="form-field"><label>ССЫЛКИ (каждая с новой строки: Название | https://...)</label><textarea id="f-st-links" placeholder="Telegram-канал | https://t.me игроков | https://t.me..."></textarea></div>`;
+      fields.innerHTML = `<div class="form-field"><label>НАЗВАНИЕ СТУДИИ</label><input id="f-st-title"></div><div class="form-field"><label>ОПИСАНИЕ И ИНФОРМАЦИЯ</label><textarea id="f-st-desc" style="min-height:120px;"></textarea></div><div class="form-field"><label>ССЫЛКИ (Название | https://...)</label><textarea id="f-st-links" placeholder="Telegram-канал | https://t.me..."></textarea></div>`;
       document.getElementById('f-st-title').value = studioInfo.title;
       document.getElementById('f-st-desc').value = studioInfo.desc;
       document.getElementById('f-st-links').value = studioInfo.links;
