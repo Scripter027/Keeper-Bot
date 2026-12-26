@@ -144,12 +144,38 @@ function renderGamesList() {
 }
 
 async function loadRoadmap() {
-  const { data, error } = await sbFetch('roadmap?select=*&order=sort_order.asc');
+  const { data, error } = await sbFetch('roadmap?select=*&order=sort_order.desc,created_at.desc');
   const container = document.getElementById('roadmap-list');
   if (error) { container.innerHTML = `<div class="crt-box card">Ошибка: ${escapeHtml(error)}</div>`; return; }
   cache.roadmap = data || [];
   if (!cache.roadmap.length) { container.innerHTML = '<div class="crt-box card">Маршрут пока не задан.</div>'; return; }
-  container.innerHTML = cache.roadmap.map(r => `<div class="roadmap-item ${r.is_released ? 'released' : ''}" style="margin-bottom:14px"><div class="crt-box card">${renderStatusBadge(r)}<div class="card-meta"><span class="tag-pill">${escapeHtml(r.phase)}</span><span>${r.is_released ? '[ВЫШЕЛ]' : '[В ПЛАНАХ]'}</span></div><div class="card-title glow-text">${escapeHtml(r.title)}</div><div class="card-desc">${escapeHtml(r.description)}</div>${isAdmin ? `<div class="admin-actions"><button class="crt-btn btn-small" style="margin:0" onclick="openAdminModal('roadmap', ${r.id})">ИЗМЕНИТЬ</button><button class="crt-btn btn-small btn-danger" style="margin:0" onclick="deleteItem('roadmap', ${r.id})">УДАЛИТЬ</button></div>` : ''}</div></div>`).join('');
+  container.innerHTML = cache.roadmap.map(r => `
+    <div class="roadmap-item ${r.is_released ? 'released' : ''}" style="margin-bottom:14px">
+      <div class="crt-box card" style="cursor:pointer;" onclick="toggleRoadmapDesc(${r.id})">
+        ${renderStatusBadge(r)}
+        <div class="card-meta">
+          <span class="tag-pill">${escapeHtml(r.phase)}</span>
+          <span>${r.is_released ? '[ВЫШЕЛ]' : '[В ПЛАНАХ]'} <span id="rm-arrow-${r.id}">▼</span></span>
+        </div>
+        <div class="card-title glow-text" style="margin-bottom:0;">${escapeHtml(r.title)}</div>
+        <div id="rm-desc-${r.id}" class="card-desc" style="display:none; margin-top:10px; padding-top:10px; border-top:1px dashed var(--green-dim);">${escapeHtml(r.description)}</div>
+        ${isAdmin ? `
+          <div class="admin-actions" onclick="event.stopPropagation()">
+            <button class="crt-btn btn-small" style="margin:0" onclick="openAdminModal('roadmap', ${r.id})">ИЗМЕНИТЬ</button>
+            <button class="crt-btn btn-small btn-danger" style="margin:0" onclick="deleteItem('roadmap', ${r.id})">УДАЛИТЬ</button>
+          </div>` : ''}
+      </div>
+    </div>`).join('');
+}
+
+function toggleRoadmapDesc(id) {
+  playClick(640, 0.03);
+  const desc = document.getElementById('rm-desc-' + id);
+  const arrow = document.getElementById('rm-arrow-' + id);
+  if (!desc) return;
+  const isOpen = desc.style.display === 'block';
+  desc.style.display = isOpen ? 'none' : 'block';
+  if (arrow) arrow.textContent = isOpen ? '▼' : '▲';
 }
 
 async function loadCommands() {
