@@ -1,5 +1,6 @@
 let reactionsList = [];
 let typingTimer = null;
+let typingDelayTimer = null;
 let studioInfo = {
   title: 'KEEPER ENTERTAINMENT',
   desc: 'Независимая игровая студия. Создаём атмосферные миры и интерактивные истории.\n\n• НОВОСТИ — статьи и патчи.\n• ИГРЫ — проекты студии.\n• ДОРОГА — хронология и планы.\n• ПАНЕЛЬ — нейро-консоль студии.',
@@ -202,61 +203,88 @@ function runChip(cmd) {
   handleTerminalSubmit();
 }
 
+function fastSmoothScrollToBottom(el, duration = 220) {
+  if (!el) return;
+  el.style.scrollBehavior = 'auto';
+  const start = el.scrollTop;
+  const target = el.scrollHeight - el.clientHeight;
+  const distance = target - start;
+  if (Math.abs(distance) < 4) {
+    el.scrollTop = target;
+    return;
+  }
+  const startTime = performance.now();
+  function step(now) {
+    const progress = Math.min((now - startTime) / duration, 1);
+    const ease = 1 - Math.pow(1 - progress, 3);
+    el.scrollTop = start + distance * ease;
+    if (progress < 1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+
 function appendUserLog(text) {
   const log = document.getElementById('terminal-log');
   const div = document.createElement('div');
   div.className = 'log-user';
   div.textContent = text;
   log.appendChild(div);
-  log.scrollTop = log.scrollHeight;
-  div.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  fastSmoothScrollToBottom(log, 200);
+  return div;
 }
 
 function typeBotLog(text, buttons = []) {
   if (typingTimer) clearInterval(typingTimer);
+  if (typingDelayTimer) clearTimeout(typingDelayTimer);
+
   const log = document.getElementById('terminal-log');
   const div = document.createElement('div');
   div.className = 'log-bot';
   div.textContent = '█';
   log.appendChild(div);
-  log.scrollTop = log.scrollHeight;
-  div.scrollIntoView({ behavior: 'smooth', block: 'end' });
 
-  let i = 0;
-  const step = text.length > 140 ? 3 : 1;
-  typingTimer = setInterval(() => {
-    i += step;
-    if (i >= text.length) {
-      div.textContent = text;
-      clearInterval(typingTimer);
-      typingTimer = null;
-      if (buttons.length > 0) {
-        const actWrap = document.createElement('div');
-        actWrap.className = 'bot-inline-actions';
-        buttons.forEach(b => {
-          const btn = document.createElement('button');
-          btn.className = 'chip-btn';
-          btn.textContent = b.label;
-          btn.onclick = b.onClick;
-          actWrap.appendChild(btn);
-        });
-        div.appendChild(actWrap);
+  // Быстро и плавно переносим к месту окончания запроса до начала печати
+  fastSmoothScrollToBottom(log, 220);
+
+  typingDelayTimer = setTimeout(() => {
+    typingDelayTimer = null;
+    let i = 0;
+    const step = text.length > 160 ? 2 : 1;
+    typingTimer = setInterval(() => {
+      i += step;
+      if (i >= text.length) {
+        div.textContent = text;
+        clearInterval(typingTimer);
+        typingTimer = null;
+        if (buttons.length > 0) {
+          const actWrap = document.createElement('div');
+          actWrap.className = 'bot-inline-actions';
+          buttons.forEach(b => {
+            const btn = document.createElement('button');
+            btn.className = 'chip-btn';
+            btn.textContent = b.label;
+            btn.onclick = b.onClick;
+            actWrap.appendChild(btn);
+          });
+          div.appendChild(actWrap);
+        }
+      } else {
+        div.textContent = text.slice(0, i) + '█';
+        if (i % 4 === 0 && soundEnabled && audioCtx) {
+          try {
+            const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+            osc.type = 'square'; osc.frequency.setValueAtTime(960, audioCtx.currentTime);
+            g.gain.setValueAtTime(0.012, audioCtx.currentTime);
+            g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.015);
+            osc.connect(g); g.connect(audioCtx.destination);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.015);
+          } catch (e) {}
+        }
       }
-    } else {
-      div.textContent = text.slice(0, i) + '█';
-      if (i % 4 === 0 && soundEnabled && audioCtx) {
-        try {
-          const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
-          osc.type = 'square'; osc.frequency.setValueAtTime(960, audioCtx.currentTime);
-          g.gain.setValueAtTime(0.012, audioCtx.currentTime);
-          g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.015);
-          osc.connect(g); g.connect(audioCtx.destination);
-          osc.start(); osc.stop(audioCtx.currentTime + 0.015);
-        } catch (e) {}
-      }
-    }
-    log.scrollTop = log.scrollHeight;
-  }, 15);
+      log.style.scrollBehavior = 'auto';
+      log.scrollTop = log.scrollHeight;
+    }, 18);
+  }, 240);
 }
 
 function handleTerminalSubmit() {
@@ -285,6 +313,7 @@ function handleTerminalSubmit() {
 
   if (reply.clear) {
     if (typingTimer) clearInterval(typingTimer);
+    if (typingDelayTimer) clearTimeout(typingDelayTimer);
     document.getElementById('terminal-log').innerHTML = '';
     return;
   }
@@ -506,4 +535,5 @@ async function deleteItem(table, id, reopenCmd = false) {
 }
 
 initApp();
+
 
