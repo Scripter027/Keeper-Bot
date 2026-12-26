@@ -1,8 +1,8 @@
 window.KeeperSettings = (function () {
-  const STORAGE_KEY = 'keepers_bot_settings_v3';
+  const STORAGE_KEY = 'keepers_bot_settings_v4';
 
   const DEFAULTS = {
-    uiStyle: 'terminal',  // terminal | scientific | dossier | reactor
+    uiStyle: 'terminal',  // terminal | reactor | scientific | synth | alert | dossier
     sound: true,          // звук клавиш
     haptic: true,         // виброотклик телефона
     scanlines: true,      // горизонтальные полосы ЭЛТ
@@ -103,9 +103,11 @@ window.KeeperSettings = (function () {
 
     const styles = [
       { id: 'terminal', name: '[>_] ТЕРМИНАЛ', desc: 'Классический зелёный ЭЛТ', color: '#39ff14' },
-      { id: 'scientific', name: '[⚛] НАУЧНЫЙ', desc: 'Лабораторный чертёж', color: '#00f0ff' },
-      { id: 'dossier', name: '[▤] БЛАНК', desc: 'Бумажное досье и штампы', color: '#8ab89e' },
-      { id: 'reactor', name: '[☢] РЕАКТОР', desc: 'Янтарный промышленный код', color: '#ffb000' }
+      { id: 'reactor', name: '[☢] РЕАКТОР', desc: 'Янтарный промышленный код', color: '#ffb000' },
+      { id: 'scientific', name: '[⚛] НАУЧНЫЙ', desc: 'Голубой чертёж лаборатории', color: '#00f0ff' },
+      { id: 'synth', name: '[❖] СИНТЕЗ', desc: 'Неоновая кибер-дека', color: '#e056fd' },
+      { id: 'alert', name: '[⚠] ТРЕВОГА', desc: 'Красный протокол бункера', color: '#ff3b3b' },
+      { id: 'dossier', name: '[▤] АРХИВ', desc: 'Бумажный бланк и штампы', color: '#8ab89e' }
     ];
 
     const styleHtml = `
@@ -127,7 +129,7 @@ window.KeeperSettings = (function () {
       styleHtml +
       renderRow('ЗВУК КЛАВИШ', 'Ретро-сигналы при нажатиях и печати', 'sound') +
       renderRow('ВИБРООТКЛИК', 'Тактильная отдача телефона (Haptic)', 'haptic') +
-      renderRow('ПОЛОСЫ ЭЛТ', 'Горизонтальная сетка старого монитора', 'scanlines') +
+      renderRow('ПОЛОСЫ ЭЛТ', 'Горизонтальная сетка монитора', 'scanlines') +
       renderRow('ЛУЧ СКАНЕРА', 'Плавная световая волна сверху вниз', 'beam') +
       renderRow('ЖИВОЙ ЭКРАН', 'Микро-дрожание и дыхание текста', 'jitter') +
       renderRow('КРУПНЫЙ ШРИФТ', 'Увеличенный размер текста в карточках', 'largeText');
