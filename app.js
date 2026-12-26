@@ -189,3 +189,310 @@ function openCommandsManager() {
   container.innerHTML = cache.commands.length ? cache.commands.map(c => `<div class="crt-box card"><div class="card-title glow-text" style="font-size:14px;">&gt; ${escapeHtml(c.keyword)}</div><div class="card-desc">${escapeHtml(c.response)}</div><div class="admin-actions"><button class="crt-btn btn-small" style="margin:0" onclick="closeModals(); openAdminModal('commands', ${c.id})">ИЗМЕНИТЬ</button><button class="crt-btn btn-small btn-danger" style="margin:0" onclick="deleteItem('terminal_commands', ${c.id}, true)">УДАЛИТЬ</button></div></div>`).join('') : '<div class="card-desc">Команд пока нет.</div>';
   document.getElementById('commands-modal').classList.add('open');
 }
+document.getElementById('terminal-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') handleTerminalSubmit(); });
+
+function runChip(cmd) {
+  document.getElementById('terminal-input').value = cmd;
+  handleTerminalSubmit();
+}
+
+function appendUserLog(text) {
+  const log = document.getElementById('terminal-log');
+  const div = document.createElement('div');
+  div.className = 'log-user';
+  div.textContent = text;
+  log.appendChild(div);
+  log.scrollTop = log.scrollHeight;
+}
+
+function typeBotLog(text, buttons = []) {
+  if (typingTimer) clearInterval(typingTimer);
+  const log = document.getElementById('terminal-log');
+  const div = document.createElement('div');
+  div.className = 'log-bot';
+  log.appendChild(div);
+
+  let i = 0;
+  const step = text.length > 140 ? 3 : 1;
+  typingTimer = setInterval(() => {
+    i += step;
+    if (i >= text.length) {
+      div.textContent = text;
+      clearInterval(typingTimer);
+      typingTimer = null;
+      if (buttons.length > 0) {
+        const actWrap = document.createElement('div');
+        actWrap.className = 'bot-inline-actions';
+        buttons.forEach(b => {
+          const btn = document.createElement('button');
+          btn.className = 'chip-btn';
+          btn.textContent = b.label;
+          btn.onclick = b.onClick;
+          actWrap.appendChild(btn);
+        });
+        div.appendChild(actWrap);
+      }
+    } else {
+      div.textContent = text.slice(0, i) + '█';
+      if (i % 4 === 0 && soundEnabled && audioCtx) {
+        try {
+          const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+          osc.type = 'square'; osc.frequency.setValueAtTime(960, audioCtx.currentTime);
+          g.gain.setValueAtTime(0.012, audioCtx.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.015);
+          osc.connect(g); g.connect(audioCtx.destination);
+          osc.start(); osc.stop(audioCtx.currentTime + 0.015);
+        } catch (e) {}
+      }
+    }
+    log.scrollTop = log.scrollHeight;
+  }, 15);
+}
+
+function handleTerminalSubmit() {
+  const input = document.getElementById('terminal-input');
+  const raw = input.value.trim();
+  if (!raw) return;
+  playClick(720, 0.045);
+  appendUserLog(raw);
+  input.value = '';
+
+  if (!window.KeeperBrain) {
+    typeBotLog('ОШИБКА: Модуль brain.js не найден в репозитории.');
+    return;
+  }
+
+  const reply = window.KeeperBrain.process(raw, {
+    cache,
+    isAdmin,
+    userId: currentUserId,
+    userName: currentUserObj?.first_name || '',
+    studio: studioInfo,
+    openGame: openGameLink,
+    openNews: openNews,
+    openStudio: showHelpModal
+  });
+
+  if (reply.clear) {
+    if (typingTimer) clearInterval(typingTimer);
+    document.getElementById('terminal-log').innerHTML = '';
+    return;
+  }
+
+  typeBotLog(reply.text, reply.buttons || []);
+}
+
+function openNews(id) {
+  playClick(600);
+  const item = cache.news.find(n => n.id === id);
+  if (!item) return;
+  item.views = (item.views || 0) + 1;
+  renderNewsList();
+  sbFetch('rpc/increment_news_view', { method: 'POST', body: JSON.stringify({ p_news_id: id }) });
+
+  const d = item.publish_at ? new Date(item.publish_at) : new Date(item.created_at);
+  document.getElementById('read-meta').textContent = `[${item.tag}] // 👁 ${item.views} // ${d.toLocaleDateString('ru-RU')}`;
+  document.getElementById('read-title').textContent = item.title;
+  document.getElementById('read-body').textContent = item.content;
+  document.getElementById('read-links').style.display = 'none';
+  document.getElementById('edit-studio-btn').style.display = 'none';
+  document.getElementById('read-modal').classList.add('open');
+}
+
+function showHelpModal() {
+  playClick(600);
+  document.getElementById('read-meta').textContent = '// О СТУДИИ';
+  document.getElementById('read-title').textContent = studioInfo.title;
+  document.getElementById('read-body').textContent = studioInfo.desc;
+
+  const linksBox = document.getElementById('read-links');
+  const parsedLinks = (studioInfo.links || '').split('\n').map(line => line.trim()).filter(Boolean).map(line => {
+    const parts = line.split('|');
+    if (parts.length >= 2) return { label: parts[0].trim(), url: parts.slice(1).join('|').trim() };
+    return null;
+  }).filter(Boolean);
+
+  if (parsedLinks.length > 0) {
+    linksBox.innerHTML = parsedLinks.map(l => `<button class="crt-btn btn-small" style="margin:0; width:100%;" onclick="openGameLink('${escapeHtml(l.url)}')">${escapeHtml(l.label)}</button>`).join('');
+    linksBox.style.display = 'flex';
+  } else {
+    linksBox.style.display = 'none';
+  }
+
+  document.getElementById('edit-studio-btn').style.display = isAdmin ? 'block' : 'none';
+  document.getElementById('read-modal').classList.add('open');
+}
+
+function openGameLink(url) {
+  playClick(750);
+  if (tg && url.includes('t.me')) tg.openTelegramLink(url);
+  else if (tg) tg.openLink(url);
+  else window.open(url, '_blank');
+}
+
+function buildScheduleHtml() {
+  return `<div class="form-field"><label>РЕЖИМ ПУБЛИКАЦИИ</label><select id="f-pub-mode" onchange="toggleScheduleInput()"><option value="now">Опубликовать сразу</option><option value="draft">Сохранить в черновик</option><option value="schedule">Запланировать на дату и время</option></select></div><div class="form-field" id="f-schedule-wrap" style="display:none;"><label>ДАТА И ВРЕМЯ ВЫХОДА</label><input type="datetime-local" id="f-publish-at"></div>`;
+}
+
+function toggleScheduleInput() {
+  const wrap = document.getElementById('f-schedule-wrap');
+  if (wrap) wrap.style.display = document.getElementById('f-pub-mode')?.value === 'schedule' ? 'flex' : 'none';
+}
+
+function toLocalDatetimeValue(isoStr) {
+  const d = isoStr ? new Date(isoStr) : new Date(Date.now() + 3600000);
+  const pad = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function applyScheduleFields(item) {
+  const modeSel = document.getElementById('f-pub-mode'), dtInput = document.getElementById('f-publish-at');
+  if (!modeSel || !dtInput) return;
+  if (item && item.is_draft) { modeSel.value = 'draft'; dtInput.value = toLocalDatetimeValue(null); }
+  else if (item && item.publish_at && new Date(item.publish_at) > new Date()) { modeSel.value = 'schedule'; dtInput.value = toLocalDatetimeValue(item.publish_at); }
+  else { modeSel.value = 'now'; dtInput.value = toLocalDatetimeValue(null); }
+  toggleScheduleInput();
+}
+
+function getSchedulePayload() {
+  const mode = document.getElementById('f-pub-mode').value;
+  if (mode === 'draft') return { is_draft: true, publish_at: null };
+  if (mode === 'schedule') {
+    const rawDt = document.getElementById('f-publish-at').value;
+    return { is_draft: false, publish_at: rawDt ? new Date(rawDt).toISOString() : new Date().toISOString() };
+  }
+  return { is_draft: false, publish_at: new Date().toISOString() };
+}
+
+function openAdminModal(type, id = null) {
+  playClick(680);
+  requirePin(() => {
+    currentAdminType = type; editingId = id; selectedImageBase64 = '';
+    const fields = document.getElementById('admin-form-fields'), title = document.getElementById('admin-modal-title'), isEdit = id !== null;
+
+    if (type === 'studio') {
+      title.textContent = 'КАРТОЧКА О СТУДИИ';
+      fields.innerHTML = `<div class="form-field"><label>НАЗВАНИЕ СТУДИИ</label><input id="f-st-title"></div><div class="form-field"><label>ОПИСАНИЕ И ИНФОРМАЦИЯ</label><textarea id="f-st-desc" style="min-height:120px;"></textarea></div><div class="form-field"><label>ССЫЛКИ (Название | https://...)</label><textarea id="f-st-links" placeholder="Telegram-канал | https://t.me..."></textarea></div>`;
+      document.getElementById('f-st-title').value = studioInfo.title;
+      document.getElementById('f-st-desc').value = studioInfo.desc;
+      document.getElementById('f-st-links').value = studioInfo.links;
+    } else if (type === 'news') {
+      const item = isEdit ? cache.news.find(n => n.id === id) : null;
+      title.textContent = isEdit ? 'ИЗМЕНИТЬ СТАТЬЮ' : 'НОВАЯ СТАТЬЯ';
+      fields.innerHTML = `<div class="form-field"><label>ТЕГ</label><input id="f-tag"></div><div class="form-field"><label>ЗАГОЛОВОК</label><input id="f-title"></div><div class="form-field"><label>КРАТКОЕ ОПИСАНИЕ</label><input id="f-summary"></div><div class="form-field"><label>ПОЛНЫЙ ТЕКСТ</label><textarea id="f-content"></textarea></div>${buildScheduleHtml()}`;
+      document.getElementById('f-tag').value = item ? item.tag : 'РЕЛИЗ';
+      document.getElementById('f-title').value = item ? item.title : '';
+      document.getElementById('f-summary').value = item ? item.summary : '';
+      document.getElementById('f-content').value = item ? item.content : '';
+      applyScheduleFields(item);
+    } else if (type === 'games') {
+      const item = isEdit ? cache.games.find(g => g.id === id) : null;
+      selectedImageBase64 = item?.image_url || '';
+      title.textContent = isEdit ? 'ИЗМЕНИТЬ ИГРУ' : 'ДОБАВИТЬ ИГРУ';
+      fields.innerHTML = `<div class="form-field"><label>ОБЛОЖКА ИГРЫ</label><input type="file" id="f-image" accept="image/*" onchange="handleImagePick(this)"><img id="f-img-preview" class="game-cover" style="display:${selectedImageBase64 ? 'block' : 'none'}; margin-top:6px;" src="${selectedImageBase64}" alt="preview" />${selectedImageBase64 ? `<button type="button" class="crt-btn btn-small btn-danger" style="margin:4px 0 0;" onclick="clearGameImage()">УБРАТЬ ОБЛОЖКУ</button>` : ''}</div><div class="form-field"><label>НАЗВАНИЕ</label><input id="f-title"></div><div class="form-field"><label>СТАТУС</label><input id="f-status"></div><div class="form-field"><label>ОПИСАНИЕ</label><textarea id="f-desc"></textarea></div><div class="form-field"><label>ССЫЛКА</label><input id="f-url"></div>${buildScheduleHtml()}`;
+      document.getElementById('f-title').value = item ? item.title : '';
+      document.getElementById('f-status').value = item ? item.status : 'ДОСТУПНА';
+      document.getElementById('f-desc').value = item ? item.description : '';
+      document.getElementById('f-url').value = item ? (item.url || '') : '';
+      applyScheduleFields(item);
+    } else if (type === 'roadmap') {
+      const item = isEdit ? cache.roadmap.find(r => r.id === id) : null;
+      title.textContent = isEdit ? 'ИЗМЕНИТЬ ЭТАП' : 'ЭТАП ДОРОГИ';
+      fields.innerHTML = `<div class="form-field"><label>ЭТАП / ДАТА</label><input id="f-phase"></div><div class="form-field"><label>НАЗВАНИЕ</label><input id="f-title"></div><div class="form-field"><label>ОПИСАНИЕ</label><textarea id="f-desc"></textarea></div><div class="form-field"><label>СТАТУС</label><select id="f-released"><option value="false">В планах</option><option value="true">Уже вышел</option></select></div><div class="form-field"><label>ПОРЯДОК</label><input id="f-order" type="number"></div>${buildScheduleHtml()}`;
+      document.getElementById('f-phase').value = item ? item.phase : '';
+      document.getElementById('f-title').value = item ? item.title : '';
+      document.getElementById('f-desc').value = item ? item.description : '';
+      document.getElementById('f-released').value = item ? String(item.is_released) : 'false';
+      document.getElementById('f-order').value = item ? item.sort_order : 1;
+      applyScheduleFields(item);
+    } else if (type === 'commands') {
+      const item = isEdit ? cache.commands.find(c => c.id === id) : null;
+      title.textContent = isEdit ? 'ИЗМЕНИТЬ КОМАНДУ' : 'ОТВЕТ ДЛЯ ПАНЕЛИ';
+      fields.innerHTML = `<div class="form-field"><label>КЛЮЧЕВОЕ СЛОВО</label><input id="f-keyword"></div><div class="form-field"><label>ОТВЕТ ТЕРМИНАЛА</label><textarea id="f-response"></textarea></div>`;
+      document.getElementById('f-keyword').value = item ? item.keyword : '';
+      document.getElementById('f-response').value = item ? item.response : '';
+    }
+    document.getElementById('admin-modal').classList.add('open');
+  });
+}
+
+async function submitAdminForm() {
+  playClick(820, 0.06);
+  const saveBtn = document.getElementById('admin-save-btn');
+  saveBtn.textContent = 'СОХРАНЕНИЕ...'; saveBtn.disabled = true;
+
+  if (currentAdminType === 'studio') {
+    const newInfo = {
+      title: document.getElementById('f-st-title').value.trim() || 'KEEPER ENTERTAINMENT',
+      desc: document.getElementById('f-st-desc').value.trim(),
+      links: document.getElementById('f-st-links').value.trim()
+    };
+    const { error } = await sbFetch('app_settings', {
+      method: 'POST',
+      headers: { 'Prefer': 'resolution=merge-duplicates' },
+      body: JSON.stringify({ key: 'studio_info', value: JSON.stringify(newInfo) })
+    });
+    saveBtn.textContent = 'СОХРАНИТЬ В БАЗУ'; saveBtn.disabled = false;
+    if (error) {
+      adminPin = ''; sessionStorage.removeItem('keeper_admin_pin');
+      alert('ДОСТУП ОТКЛОНЁН: Неверный ПИН-код.');
+    } else {
+      studioInfo = newInfo;
+      closeModals();
+      showHelpModal();
+    }
+    return;
+  }
+
+  const table = currentAdminType === 'commands' ? 'terminal_commands' : currentAdminType;
+  let payload = {};
+
+  if (currentAdminType === 'news') {
+    payload = { tag: document.getElementById('f-tag').value.trim(), title: document.getElementById('f-title').value.trim(), summary: document.getElementById('f-summary').value.trim(), content: document.getElementById('f-content').value.trim(), ...getSchedulePayload() };
+  } else if (currentAdminType === 'games') {
+    payload = { title: document.getElementById('f-title').value.trim(), status: document.getElementById('f-status').value.trim(), description: document.getElementById('f-desc').value.trim(), url: document.getElementById('f-url').value.trim(), image_url: selectedImageBase64 || null, ...getSchedulePayload() };
+  } else if (currentAdminType === 'roadmap') {
+    payload = { phase: document.getElementById('f-phase').value.trim(), title: document.getElementById('f-title').value.trim(), description: document.getElementById('f-desc').value.trim(), is_released: document.getElementById('f-released').value === 'true', sort_order: parseInt(document.getElementById('f-order').value, 10) || 1, ...getSchedulePayload() };
+  } else if (currentAdminType === 'commands') {
+    payload = { keyword: document.getElementById('f-keyword').value.trim().toLowerCase(), response: document.getElementById('f-response').value.trim() };
+  }
+
+  const path = editingId ? `${table}?id=eq.${editingId}` : table;
+  const method = editingId ? 'PATCH' : 'POST';
+  const { error } = await sbFetch(path, { method, body: JSON.stringify(payload) });
+
+  saveBtn.textContent = 'СОХРАНИТЬ В БАЗУ'; saveBtn.disabled = false;
+  if (error) {
+    adminPin = ''; sessionStorage.removeItem('keeper_admin_pin');
+    alert('ДОСТУП ОТКЛОНЁН: Неверный ПИН-код или ошибка базы.');
+    return;
+  }
+
+  closeModals();
+  if (currentAdminType === 'news') await loadNews();
+  else if (currentAdminType === 'games') await loadGames();
+  else if (currentAdminType === 'roadmap') await loadRoadmap();
+  else if (currentAdminType === 'commands') { await loadCommands(); openCommandsManager(); }
+}
+
+async function deleteItem(table, id, reopenCmd = false) {
+  playClick(450, 0.06);
+  requirePin(async () => {
+    if (!confirm('Удалить запись?')) return;
+    const { error } = await sbFetch(`${table}?id=eq.${id}`, { method: 'DELETE' });
+    if (error) {
+      adminPin = ''; sessionStorage.removeItem('keeper_admin_pin');
+      alert('ДОСТУП ОТКЛОНЁН: Неверный ПИН-код.');
+      return;
+    }
+    if (table === 'news') await loadNews();
+    else if (table === 'games') await loadGames();
+    else if (table === 'roadmap') await loadRoadmap();
+    else if (table === 'terminal_commands') {
+      await loadCommands();
+      if (reopenCmd) openCommandsManager();
+    }
+  });
+}
+
+initApp();
