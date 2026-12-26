@@ -149,33 +149,39 @@ async function loadRoadmap() {
   if (error) { container.innerHTML = `<div class="crt-box card">Ошибка: ${escapeHtml(error)}</div>`; return; }
   cache.roadmap = data || [];
   if (!cache.roadmap.length) { container.innerHTML = '<div class="crt-box card">Маршрут пока не задан.</div>'; return; }
-  container.innerHTML = cache.roadmap.map(r => `
+  container.innerHTML = cache.roadmap.map(r => {
+    const preview = (r.description || '').length > 90 ? r.description.slice(0, 90) + '...' : (r.description || '');
+    return `
     <div class="roadmap-item ${r.is_released ? 'released' : ''}" style="margin-bottom:14px">
-      <div class="crt-box card" style="cursor:pointer;" onclick="toggleRoadmapDesc(${r.id})">
+      <div class="crt-box card" style="cursor:pointer;" onclick="openRoadmap(${r.id})">
         ${renderStatusBadge(r)}
         <div class="card-meta">
           <span class="tag-pill">${escapeHtml(r.phase)}</span>
-          <span>${r.is_released ? '[ВЫШЕЛ]' : '[В ПЛАНАХ]'} <span id="rm-arrow-${r.id}">▼</span></span>
+          <span>${r.is_released ? '[ВЫШЕЛ]' : '[В ПЛАНАХ]'}</span>
         </div>
-        <div class="card-title glow-text" style="margin-bottom:0;">${escapeHtml(r.title)}</div>
-        <div id="rm-desc-${r.id}" class="card-desc" style="display:none; margin-top:10px; padding-top:10px; border-top:1px dashed var(--green-dim);">${escapeHtml(r.description)}</div>
+        <div class="card-title glow-text">${escapeHtml(r.title)}</div>
+        ${preview ? `<div class="card-desc">${escapeHtml(preview)}</div>` : ''}
         ${isAdmin ? `
           <div class="admin-actions" onclick="event.stopPropagation()">
             <button class="crt-btn btn-small" style="margin:0" onclick="openAdminModal('roadmap', ${r.id})">ИЗМЕНИТЬ</button>
             <button class="crt-btn btn-small btn-danger" style="margin:0" onclick="deleteItem('roadmap', ${r.id})">УДАЛИТЬ</button>
           </div>` : ''}
       </div>
-    </div>`).join('');
+    </div>`;
+  }).join('');
 }
 
-function toggleRoadmapDesc(id) {
-  playClick(640, 0.03);
-  const desc = document.getElementById('rm-desc-' + id);
-  const arrow = document.getElementById('rm-arrow-' + id);
-  if (!desc) return;
-  const isOpen = desc.style.display === 'block';
-  desc.style.display = isOpen ? 'none' : 'block';
-  if (arrow) arrow.textContent = isOpen ? '▼' : '▲';
+function openRoadmap(id) {
+  playClick(600);
+  const item = cache.roadmap.find(r => r.id === id);
+  if (!item) return;
+  const statusText = item.is_released ? 'ВЫШЕЛ' : 'В ПЛАНАХ';
+  document.getElementById('read-meta').textContent = `[${item.phase}] // ${statusText}`;
+  document.getElementById('read-title').textContent = item.title;
+  document.getElementById('read-body').textContent = item.description || 'Подробное описание пока не добавлено.';
+  document.getElementById('read-links').style.display = 'none';
+  document.getElementById('edit-studio-btn').style.display = 'none';
+  document.getElementById('read-modal').classList.add('open');
 }
 
 async function loadCommands() {
@@ -203,6 +209,7 @@ function appendUserLog(text) {
   div.textContent = text;
   log.appendChild(div);
   log.scrollTop = log.scrollHeight;
+  div.scrollIntoView({ behavior: 'smooth', block: 'end' });
 }
 
 function typeBotLog(text, buttons = []) {
@@ -210,7 +217,10 @@ function typeBotLog(text, buttons = []) {
   const log = document.getElementById('terminal-log');
   const div = document.createElement('div');
   div.className = 'log-bot';
+  div.textContent = '█';
   log.appendChild(div);
+  log.scrollTop = log.scrollHeight;
+  div.scrollIntoView({ behavior: 'smooth', block: 'end' });
 
   let i = 0;
   const step = text.length > 140 ? 3 : 1;
@@ -496,3 +506,4 @@ async function deleteItem(table, id, reopenCmd = false) {
 }
 
 initApp();
+
