@@ -150,9 +150,7 @@ async function loadRoadmap() {
   if (error) { container.innerHTML = `<div class="crt-box card">Ошибка: ${escapeHtml(error)}</div>`; return; }
   cache.roadmap = data || [];
   if (!cache.roadmap.length) { container.innerHTML = '<div class="crt-box card">Маршрут пока не задан.</div>'; return; }
-  container.innerHTML = cache.roadmap.map(r => {
-    const preview = (r.description || '').length > 90 ? r.description.slice(0, 90) + '...' : (r.description || '');
-    return `
+  container.innerHTML = cache.roadmap.map(r => `
     <div class="roadmap-item ${r.is_released ? 'released' : ''}" style="margin-bottom:14px">
       <div class="crt-box card" style="cursor:pointer;" onclick="openRoadmap(${r.id})">
         ${renderStatusBadge(r)}
@@ -160,16 +158,14 @@ async function loadRoadmap() {
           <span class="tag-pill">${escapeHtml(r.phase)}</span>
           <span>${r.is_released ? '[ВЫШЕЛ]' : '[В ПЛАНАХ]'}</span>
         </div>
-        <div class="card-title glow-text">${escapeHtml(r.title)}</div>
-        ${preview ? `<div class="card-desc">${escapeHtml(preview)}</div>` : ''}
+        <div class="card-title glow-text" style="margin-bottom:0;">${escapeHtml(r.title)}</div>
         ${isAdmin ? `
           <div class="admin-actions" onclick="event.stopPropagation()">
             <button class="crt-btn btn-small" style="margin:0" onclick="openAdminModal('roadmap', ${r.id})">ИЗМЕНИТЬ</button>
             <button class="crt-btn btn-small btn-danger" style="margin:0" onclick="deleteItem('roadmap', ${r.id})">УДАЛИТЬ</button>
           </div>` : ''}
       </div>
-    </div>`;
-  }).join('');
+    </div>`).join('');
 }
 
 function openRoadmap(id) {
@@ -243,7 +239,6 @@ function typeBotLog(text, buttons = []) {
   div.textContent = '█';
   log.appendChild(div);
 
-  // Быстро и плавно переносим к месту окончания запроса до начала печати
   fastSmoothScrollToBottom(log, 220);
 
   typingDelayTimer = setTimeout(() => {
@@ -500,6 +495,7 @@ async function submitAdminForm() {
   const method = editingId ? 'PATCH' : 'POST';
   const { error } = await sbFetch(path, { method, body: JSON.stringify(payload) });
 
+  saveBtn.textContent = 'СОХРАНЕНИЕ...';
   saveBtn.textContent = 'СОХРАНИТЬ В БАЗУ'; saveBtn.disabled = false;
   if (error) {
     adminPin = ''; sessionStorage.removeItem('keeper_admin_pin');
