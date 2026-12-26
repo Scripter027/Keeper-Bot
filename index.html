@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>KEEPER’S BOT // TERMINAL</title>
   <script src="https://telegram.org"></script>
-  <link rel="stylesheet" href="style.css?v=8" />
+  <link rel="stylesheet" href="style.css?v=9" />
 </head>
 <body>
 
@@ -66,7 +66,13 @@
       </div>
       <div id="terminal-log" class="crt-box terminal-log">
         <div class="log-bot">СИСТЕМА KEEPER OS ГОТОВА К РАБОТЕ.
-Введите слово, вопрос об играх или команду (например: ПОМОЩЬ).</div>
+Выберите команду ниже или введите свой запрос.</div>
+      </div>
+      <div class="quick-chips">
+        <button class="chip-btn" onclick="runChip('ПОМОЩЬ')">[ПОМОЩЬ]</button>
+        <button class="chip-btn" onclick="runChip('СТАТУС')">[СТАТУС]</button>
+        <button class="chip-btn" onclick="runChip('ПОСЛЕДНЯЯ ИГРА')">[ПОСЛЕДНЯЯ ИГРА]</button>
+        <button class="chip-btn" onclick="runChip('СВЕЖАЯ НОВОСТЬ')">[СВЕЖАЯ НОВОСТЬ]</button>
       </div>
       <div class="crt-box input-wrap">
         <span class="glow-text">&gt;</span>
@@ -150,8 +156,8 @@
       if (b) b.textContent = 'ERR: ' + msg;
     };
   </script>
-  <script src="config.js?v=8"></script>
-  <script src="core.js?v=8"></script>
-  <script src="app.js?v=8"></script>
+  <script src="config.js?v=9"></script>
+  <script src="core.js?v=9"></script>
+  <script src="app.js?v=9"></script>
 </body>
 </html>
