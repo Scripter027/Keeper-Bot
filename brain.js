@@ -1,10 +1,16 @@
 window.KeeperBrain = (function () {
-  let context = null; // { type: 'game'|'news'|'roadmap', item: obj }
+  let context = null;
 
   const STOP_WORDS = new Set([
     'что', 'как', 'где', 'когда', 'почему', 'зачем', 'какие', 'какая', 'какой',
     'про', 'для', 'или', 'это', 'мне', 'расскажи', 'покажи', 'дай', 'есть', 'о', 'об', 'в', 'на'
   ]);
+
+  function isReleasedNow(item) {
+    if (!item || item.is_draft) return false;
+    if (!item.publish_at) return true;
+    return new Date(item.publish_at).getTime() <= Date.now();
+  }
 
   function stem(w) {
     if (w.length <= 4) return w;
@@ -41,25 +47,25 @@ window.KeeperBrain = (function () {
   function process(raw, env) {
     const q = raw.toLowerCase().trim();
     const tokens = q.split(/[^а-яa-z0-9]+/i).filter(w => w.length >= 2 && !STOP_WORDS.has(w));
-    const games = (env.cache.games || []).filter(x => !x.is_draft);
-    const news = (env.cache.news || []).filter(x => !x.is_draft);
-    const road = (env.cache.roadmap || []).filter(x => !x.is_draft);
 
-    // 1. Очистка экрана
+    // Берём ТОЛЬКО уже вышедшие записи (не черновики и время публикации уже наступило)
+    const games = (env.cache.games || []).filter(isReleasedNow);
+    const news = (env.cache.news || []).filter(isReleasedNow);
+    const road = (env.cache.roadmap || []).filter(isReleasedNow);
+
     if (/^(очист|clear|cls|сброс)/i.test(q)) {
+      context = null;
       return { clear: true };
     }
 
-    // 2. Приветствие
     if (/^(привет|хай|здравствуй|ку|здарова|hello|hi)\b/i.test(q)) {
       const name = env.userName || 'Оператор';
       return {
-        text: `Привет, ${name}! Нейро-модуль ${env.studio.title} активен.\nВ архиве: ${games.length} игр, ${news.length} новостей, ${road.length} этапов Дороги.\nСпроси о любом проекте или нажми кнопку ниже.`
+        text: `Привет, ${name}! Нейро-модуль ${env.studio.title} активен.\nВ эфире: ${games.length} игр, ${news.length} новостей, ${road.length} этапов Дороги.\nСпроси о любом проекте или нажми кнопку ниже.`
       };
     }
 
-    // 3. Контекстные уточнения по прошлому ответу
-    if (context) {
+    if (context && isReleasedNow(context.item)) {
       if (/(ссылк|откр|играт|запуст|скачат)/i.test(q) && context.type === 'game') {
         const g = context.item;
         if (g.url) {
@@ -85,21 +91,18 @@ window.KeeperBrain = (function () {
       }
     }
 
-    // 4. Справка
     if (/^(помощ|памощ|help|\?|команд|умееш)/i.test(q)) {
       return {
         text: 'ЧТО Я ПОНИМАЮ:\n• Названия игр и новостей (даже с опечатками)\n• «Когда выйдет [название]» — статус и сроки\n• «Что нового» — последние новости\n• «Во что поиграть» — весь каталог игр\n• «Открой» / «Подробнее» — продолжение темы'
       };
     }
 
-    // 5. Профиль и диагностика
     if (/(скан|статус|кто я|профил|id|диагностик)/i.test(q)) {
       return {
-        text: `[ТЕЛЕМЕТРИЯ KEEPER OS]\nДоступ: ${env.isAdmin ? 'АДМИНИСТРАТОР' : 'ИГРОК'}\nID: ${env.userId}\nБаза: ${games.length} игр // ${news.length} постов // ${road.length} этапов.`
+        text: `[ТЕЛЕМЕТРИЯ KEEPER OS]\nДоступ: ${env.isAdmin ? 'АДМИНИСТРАТОР' : 'ИГРОК'}\nID: ${env.userId}\nОпубликовано: ${games.length} игр // ${news.length} постов // ${road.length} этапов.`
       };
     }
 
-    // 6. О студии
     if (/(студи|создал|разработчик|автор|соцсет|канал|контакт)/i.test(q) && tokens.length <= 3) {
       return {
         text: `[${env.studio.title}]\n${env.studio.desc}`,
@@ -107,7 +110,6 @@ window.KeeperBrain = (function () {
       };
     }
 
-    // 7. Команды из админки (с проверкой опечаток)
     for (const cmd of (env.cache.commands || [])) {
       const kw = cmd.keyword.toLowerCase();
       if (q.includes(kw) || tokens.some(t => matchWord(t, kw))) {
@@ -115,7 +117,6 @@ window.KeeperBrain = (function () {
       }
     }
 
-    // 8. Умный поиск по играм, новостям и Дороге
     let hits = [];
     games.forEach(g => {
       let score = 0;
@@ -174,7 +175,6 @@ window.KeeperBrain = (function () {
       }
     }
 
-    // 9. Общие вопросы по категориям
     if (/(игр|проект|поиграт|каталог)/i.test(q)) {
       if (!games.length) return { text: 'В каталоге пока нет опубликованных игр.' };
       context = { type: 'game', item: games[0] };
