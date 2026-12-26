@@ -342,3 +342,13 @@ body.large-text .card-title { font-size: 19px; }
 .set-sub { font-size: 10px; opacity: 0.7; margin-top: 2px; }
 .set-on { background: var(--green); color: #020502; }
 .set-off { opacity: 0.55; }
+/* Новая кибер-типографика: Jura для текста + Tektur для акцентов */
+body, input, textarea, select, button {
+  font-family: 'Jura', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-weight: 600;
+}
+
+.brand-title, .card-title, .crt-btn, .nav-btn, .ban-title, .hud-pill {
+  font-family: 'Tektur', 'Jura', sans-serif;
+  letter-spacing: 0.06em;
+}
