@@ -1,5 +1,10 @@
 let reactionsList = [];
 let typingTimer = null;
+let studioInfo = {
+  title: 'KEEPER ENTERTAINMENT',
+  desc: 'Независимая игровая студия. Создаём атмосферные миры и интерактивные истории.\n\n• НОВОСТИ — статьи и патчи.\n• ИГРЫ — проекты студии.\n• ДОРОГА — хронология и планы.\n• ПАНЕЛЬ — консоль для вопросов и секретных ключей.',
+  links: ''
+};
 
 async function initApp() {
   currentUserObj = getTgUser();
@@ -41,8 +46,18 @@ async function initApp() {
     return;
   }
 
-  await loadReactions();
+  await Promise.all([loadReactions(), loadStudioInfo()]);
   await Promise.all([loadNews(), loadGames(), loadRoadmap(), loadCommands()]);
+}
+
+async function loadStudioInfo() {
+  const { data } = await sbFetch('app_settings?select=value&key=eq.studio_info');
+  if (data && data[0]?.value) {
+    try {
+      const parsed = JSON.parse(data[0].value);
+      studioInfo = { ...studioInfo, ...parsed };
+    } catch (e) {}
+  }
 }
 
 async function loadReactions() {
@@ -248,14 +263,32 @@ function openNews(id) {
   document.getElementById('read-meta').textContent = `[${item.tag}] // 👁 ${item.views} // ${d.toLocaleDateString('ru-RU')}`;
   document.getElementById('read-title').textContent = item.title;
   document.getElementById('read-body').textContent = item.content;
+  document.getElementById('read-links').style.display = 'none';
+  document.getElementById('edit-studio-btn').style.display = 'none';
   document.getElementById('read-modal').classList.add('open');
 }
 
 function showHelpModal() {
   playClick(600);
-  document.getElementById('read-meta').textContent = '// СПРАВКА';
-  document.getElementById('read-title').textContent = 'KEEPER’S BOT';
-  document.getElementById('read-body').textContent = 'Терминал студии Keeper Entertainment.\n\n• НОВОСТИ — статьи и патчи.\n• ИГРЫ — проекты студии.\n• ДОРОГА — хронология и планы.\n• ПАНЕЛЬ — консоль для вопросов и секретных ключей.';
+  document.getElementById('read-meta').textContent = '// О СТУДИИ';
+  document.getElementById('read-title').textContent = studioInfo.title;
+  document.getElementById('read-body').textContent = studioInfo.desc;
+
+  const linksBox = document.getElementById('read-links');
+  const parsedLinks = (studioInfo.links || '').split('\n').map(line => line.trim()).filter(Boolean).map(line => {
+    const parts = line.split('|');
+    if (parts.length >= 2) return { label: parts[0].trim(), url: parts.slice(1).join('|').trim() };
+    return null;
+  }).filter(Boolean);
+
+  if (parsedLinks.length > 0) {
+    linksBox.innerHTML = parsedLinks.map(l => `<button class="crt-btn btn-small" style="margin:0; width:100%;" onclick="openGameLink('${escapeHtml(l.url)}')">${escapeHtml(l.label)}</button>`).join('');
+    linksBox.style.display = 'flex';
+  } else {
+    linksBox.style.display = 'none';
+  }
+
+  document.getElementById('edit-studio-btn').style.display = isAdmin ? 'block' : 'none';
   document.getElementById('read-modal').classList.add('open');
 }
 
@@ -306,7 +339,16 @@ function openAdminModal(type, id = null) {
     currentAdminType = type; editingId = id; selectedImageBase64 = '';
     const fields = document.getElementById('admin-form-fields'), title = document.getElementById('admin-modal-title'), isEdit = id !== null;
 
-    if (type === 'news') {
+    if (type === 'studio') {
+      title.textContent = 'КАРТОЧКА О СТУДИИ';
+      fields.innerHTML = `
+        <div class="form-field"><label>НАЗВАНИЕ СТУДИИ</label><input id="f-st-title"></div>
+        <div class="form-field"><label>ОПИСАНИЕ И ИНФОРМАЦИЯ</label><textarea id="f-st-desc" style="min-height:120px;"></textarea></div>
+        <div class="form-field"><label>ССЫЛКИ (каждая с новой строки: Название | https://...)</label><textarea id="f-st-links" placeholder="Telegram-канал | https://t.me игроков | https://t.me..."></textarea></div>`;
+      document.getElementById('f-st-title').value = studioInfo.title;
+      document.getElementById('f-st-desc').value = studioInfo.desc;
+      document.getElementById('f-st-links').value = studioInfo.links;
+    } else if (type === 'news') {
       const item = isEdit ? cache.news.find(n => n.id === id) : null;
       title.textContent = isEdit ? 'ИЗМЕНИТЬ СТАТЬЮ' : 'НОВАЯ СТАТЬЯ';
       fields.innerHTML = `<div class="form-field"><label>ТЕГ</label><input id="f-tag"></div><div class="form-field"><label>ЗАГОЛОВОК</label><input id="f-title"></div><div class="form-field"><label>КРАТКОЕ ОПИСАНИЕ</label><input id="f-summary"></div><div class="form-field"><label>ПОЛНЫЙ ТЕКСТ</label><textarea id="f-content"></textarea></div>${buildScheduleHtml()}`;
@@ -350,6 +392,29 @@ async function submitAdminForm() {
   playClick(820, 0.06);
   const saveBtn = document.getElementById('admin-save-btn');
   saveBtn.textContent = 'СОХРАНЕНИЕ...'; saveBtn.disabled = true;
+
+  if (currentAdminType === 'studio') {
+    const newInfo = {
+      title: document.getElementById('f-st-title').value.trim() || 'KEEPER ENTERTAINMENT',
+      desc: document.getElementById('f-st-desc').value.trim(),
+      links: document.getElementById('f-st-links').value.trim()
+    };
+    const { error } = await sbFetch('app_settings', {
+      method: 'POST',
+      headers: { 'Prefer': 'resolution=merge-duplicates' },
+      body: JSON.stringify({ key: 'studio_info', value: JSON.stringify(newInfo) })
+    });
+    saveBtn.textContent = 'СОХРАНИТЬ В БАЗУ'; saveBtn.disabled = false;
+    if (error) {
+      adminPin = ''; sessionStorage.removeItem('keeper_admin_pin');
+      alert('ДОСТУП ОТКЛОНЁН: Неверный ПИН-код.');
+    } else {
+      studioInfo = newInfo;
+      closeModals();
+      showHelpModal();
+    }
+    return;
+  }
 
   const table = currentAdminType === 'commands' ? 'terminal_commands' : currentAdminType;
   let payload = {};
