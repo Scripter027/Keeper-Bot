@@ -1,9 +1,8 @@
 window.KeeperSettings = (function () {
-  const STORAGE_KEY = 'keepers_bot_settings_v2';
+  const STORAGE_KEY = 'keepers_bot_settings_v3';
 
   const DEFAULTS = {
-    uiStyle: 'terminal',  // terminal | scientific | dossier | minimal
-    theme: 'green',       // green | amber | cyan | violet
+    uiStyle: 'terminal',  // terminal | scientific | dossier | reactor
     sound: true,          // звук клавиш
     haptic: true,         // виброотклик телефона
     scanlines: true,      // горизонтальные полосы ЭЛТ
@@ -16,7 +15,7 @@ window.KeeperSettings = (function () {
 
   function load() {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('keeper_os_settings_v1');
+      const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) state = { ...DEFAULTS, ...JSON.parse(saved) };
     } catch (e) {}
     apply();
@@ -33,15 +32,9 @@ window.KeeperSettings = (function () {
     const body = document.body;
     if (!body) return;
 
-    // Визуальный стиль интерфейса
     if (state.uiStyle === 'terminal') body.removeAttribute('data-style');
     else body.setAttribute('data-style', state.uiStyle);
 
-    // Цветовая схема люминофора
-    if (state.theme === 'green') body.removeAttribute('data-theme');
-    else body.setAttribute('data-theme', state.theme);
-
-    // Визуальные эффекты
     body.classList.toggle('no-scanlines', !state.scanlines);
     body.classList.toggle('no-beam', !state.beam);
     body.classList.toggle('no-jitter', !state.jitter);
@@ -77,13 +70,6 @@ window.KeeperSettings = (function () {
     renderModal();
   }
 
-  function setTheme(themeName) {
-    state.theme = themeName;
-    save();
-    if (typeof playClick === 'function') playClick(840, 0.045);
-    renderModal();
-  }
-
   function resetDefaults() {
     state = { ...DEFAULTS };
     save();
@@ -116,42 +102,22 @@ window.KeeperSettings = (function () {
     if (!box) return;
 
     const styles = [
-      { id: 'terminal', name: '[>_] ТЕРМИНАЛ', desc: 'Классический кибер-ЭЛТ' },
-      { id: 'scientific', name: '[⚛] НАУЧНЫЙ', desc: 'Лабораторный чертёж' },
-      { id: 'dossier', name: '[▤] БЛАНК', desc: 'Официальное досье' },
-      { id: 'minimal', name: '[◻] МИНИМАЛ', desc: 'Чистый современный UI' }
-    ];
-
-    const themes = [
-      { id: 'green', name: 'ЗЕЛЁНЫЙ', color: '#39ff14' },
-      { id: 'amber', name: 'ЯНТАРЬ', color: '#ffb000' },
-      { id: 'cyan', name: 'КИБЕР', color: '#00f0ff' },
-      { id: 'violet', name: 'НЕОН', color: '#e056fd' }
+      { id: 'terminal', name: '[>_] ТЕРМИНАЛ', desc: 'Классический зелёный ЭЛТ', color: '#39ff14' },
+      { id: 'scientific', name: '[⚛] НАУЧНЫЙ', desc: 'Лабораторный чертёж', color: '#00f0ff' },
+      { id: 'dossier', name: '[▤] БЛАНК', desc: 'Бумажное досье и штампы', color: '#8ab89e' },
+      { id: 'reactor', name: '[☢] РЕАКТОР', desc: 'Янтарный промышленный код', color: '#ffb000' }
     ];
 
     const styleHtml = `
       <div class="form-field">
-        <label>СТИЛЬ ОФОРМЛЕНИЯ ОБОЛОЧКИ</label>
+        <label>ТЕМА ОФОРМЛЕНИЯ</label>
         <div class="style-grid">
           ${styles.map(s => `
             <button type="button" class="style-btn ${state.uiStyle === s.id ? 'active' : ''}"
+              style="border-color:${s.color};"
               onclick="KeeperSettings.setStyle('${s.id}')">
-              <div class="style-btn-title">${s.name}</div>
+              <div class="style-btn-title" style="color:${s.color};">${s.name}</div>
               <div class="style-btn-sub">${s.desc}</div>
-            </button>
-          `).join('')}
-        </div>
-      </div>`;
-
-    const themeHtml = `
-      <div class="form-field">
-        <label>ЦВЕТ АКЦЕНТА / ЛЮМИНОФОРА</label>
-        <div class="theme-grid">
-          ${themes.map(t => `
-            <button type="button" class="theme-btn ${state.theme === t.id ? 'active' : ''}"
-              style="border-color:${t.color}; color:${t.color};"
-              onclick="KeeperSettings.setTheme('${t.id}')">
-              ● ${t.name}
             </button>
           `).join('')}
         </div>
@@ -159,15 +125,14 @@ window.KeeperSettings = (function () {
 
     box.innerHTML =
       styleHtml +
-      themeHtml +
-      renderRow('ЗВУК КЛАВИШ', 'Сигналы при нажатиях и печати', 'sound') +
-      renderRow('ВИБРООТКЛИК', 'Тактильная отдача телефона', 'haptic') +
-      renderRow('ПОЛОСЫ ЭЛТ', 'Сетка старого монитора (в Терминале)', 'scanlines') +
-      renderRow('ЛУЧ СКАНЕРА', 'Световая волна сверху вниз', 'beam') +
-      renderRow('ЖИВОЙ ЭКРАН', 'Свечение и дыхание заголовков', 'jitter') +
-      renderRow('КРУПНЫЙ ШРИФТ', 'Увеличенный текст в карточках', 'largeText');
+      renderRow('ЗВУК КЛАВИШ', 'Ретро-сигналы при нажатиях и печати', 'sound') +
+      renderRow('ВИБРООТКЛИК', 'Тактильная отдача телефона (Haptic)', 'haptic') +
+      renderRow('ПОЛОСЫ ЭЛТ', 'Горизонтальная сетка старого монитора', 'scanlines') +
+      renderRow('ЛУЧ СКАНЕРА', 'Плавная световая волна сверху вниз', 'beam') +
+      renderRow('ЖИВОЙ ЭКРАН', 'Микро-дрожание и дыхание текста', 'jitter') +
+      renderRow('КРУПНЫЙ ШРИФТ', 'Увеличенный размер текста в карточках', 'largeText');
   }
 
   load();
-  return { openModal, toggle, setStyle, setTheme, resetDefaults };
+  return { openModal, toggle, setStyle, resetDefaults };
 })();
