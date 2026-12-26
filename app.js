@@ -123,7 +123,7 @@ function renderNewsList() {
     const d = item.publish_at ? new Date(item.publish_at) : new Date(item.created_at);
     const mins = Math.max(1, Math.ceil((item.content || '').length / 600));
     const newBadge = isFreshItem(item) ? '<span class="badge-new">NEW</span>' : '';
-    return `<div class="crt-box card" style="margin-bottom:12px" onclick="openNews(${item.id})">${renderStatusBadge(item)}<div class="card-meta"><span>${newBadge}<span class="tag-pill">${escapeHtml(item.tag)}</span></span><span>~${mins} МИН • 👁 ${item.views || 0} • ${d.toLocaleDateString('ru-RU')}</span></div><div class="card-title glow-text">${escapeHtml(item.title)}</div><div class="card-desc">${escapeHtml(item.summary)}</div><div class="admin-actions" onclick="event.stopPropagation()">${renderReactionBtn('news', item.id, 'ПОДДЕРЖАТЬ')}${isAdmin ? `<button class="crt-btn btn-small" style="margin:0" onclick="openAdminModal('news', ${item.id})">ИЗМЕНИТЬ</button><button class="crt-btn btn-small btn-danger" style="margin:0" onclick="deleteItem('news', ${item.id})">УДАЛИТЬ</button>` : ''}</div></div>`;
+    return `<div class="crt-box card" style="margin-bottom:12px; cursor:pointer;" onclick="openNews(${item.id})">${renderStatusBadge(item)}<div class="card-meta"><span>${newBadge}<span class="tag-pill">${escapeHtml(item.tag)}</span></span><span>~${mins} МИН • 👁 ${item.views || 0} • ${d.toLocaleDateString('ru-RU')}</span></div><div class="card-title glow-text">${escapeHtml(item.title)}</div><div class="card-desc">${escapeHtml(item.summary)}</div><div style="font-size:10.5px; opacity:0.75; margin-top:8px;">[ПОДРОБНЕЕ ▸]</div><div class="admin-actions" onclick="event.stopPropagation()">${renderReactionBtn('news', item.id, 'ПОДДЕРЖАТЬ')}${isAdmin ? `<button class="crt-btn btn-small" style="margin:0" onclick="openAdminModal('news', ${item.id})">ИЗМЕНИТЬ</button><button class="crt-btn btn-small btn-danger" style="margin:0" onclick="deleteItem('news', ${item.id})">УДАЛИТЬ</button>` : ''}</div></div>`;
   }).join('');
 }
 
@@ -140,8 +140,28 @@ function renderGamesList() {
   if (!cache.games.length) { container.innerHTML = '<div class="crt-box card">Список игр пуст.</div>'; return; }
   container.innerHTML = cache.games.map(g => {
     const newBadge = isFreshItem(g) ? '<span class="badge-new">NEW</span>' : '';
-    return `<div class="crt-box card" style="margin-bottom:12px">${renderStatusBadge(g)}${g.image_url ? `<img src="${g.image_url}" class="game-cover" alt="cover" />` : ''}<div class="card-meta"><span>${newBadge}<span class="tag-pill">${escapeHtml(g.status)}</span></span></div><div class="card-title glow-text">${escapeHtml(g.title)}</div><div class="card-desc">${escapeHtml(g.description)}</div><div class="admin-actions">${renderReactionBtn('games', g.id, 'ОГОНЬ')}${g.url ? `<button class="crt-btn btn-small" style="margin:0" onclick="openGameLink('${escapeHtml(g.url)}')">ЗАПУСТИТЬ</button>` : ''}${isAdmin ? `<button class="crt-btn btn-small" style="margin:0" onclick="openAdminModal('games', ${g.id})">ИЗМЕНИТЬ</button><button class="crt-btn btn-small btn-danger" style="margin:0" onclick="deleteItem('games', ${g.id})">УДАЛИТЬ</button>` : ''}</div></div>`;
+    return `<div class="crt-box card" style="margin-bottom:12px; cursor:pointer;" onclick="openGame(${g.id})">${renderStatusBadge(g)}${g.image_url ? `<img src="${g.image_url}" class="game-cover" alt="cover" />` : ''}<div class="card-meta"><span>${newBadge}<span class="tag-pill">${escapeHtml(g.status)}</span></span></div><div class="card-title glow-text" style="margin-bottom:0;">${escapeHtml(g.title)}</div><div style="font-size:10.5px; opacity:0.75; margin-top:8px;">[ПОДРОБНЕЕ ▸]</div><div class="admin-actions" onclick="event.stopPropagation()">${renderReactionBtn('games', g.id, 'ОГОНЬ')}${g.url ? `<button class="crt-btn btn-small" style="margin:0" onclick="openGameLink('${escapeHtml(g.url)}')">ЗАПУСТИТЬ</button>` : ''}${isAdmin ? `<button class="crt-btn btn-small" style="margin:0" onclick="openAdminModal('games', ${g.id})">ИЗМЕНИТЬ</button><button class="crt-btn btn-small btn-danger" style="margin:0" onclick="deleteItem('games', ${g.id})">УДАЛИТЬ</button>` : ''}</div></div>`;
   }).join('');
+}
+
+function openGame(id) {
+  playClick(600);
+  const item = cache.games.find(g => g.id === id);
+  if (!item) return;
+  document.getElementById('read-meta').textContent = `[${item.status}] // ПРОЕКТ СТУДИИ`;
+  document.getElementById('read-title').textContent = item.title;
+  document.getElementById('read-body').textContent = item.description || 'Описание проекта пока не добавлено.';
+
+  const linksBox = document.getElementById('read-links');
+  if (item.url) {
+    linksBox.innerHTML = `<button class="crt-btn btn-small" style="margin:0; width:100%;" onclick="openGameLink('${escapeHtml(item.url)}')">ЗАПУСТИТЬ ПРОЕКТ</button>`;
+    linksBox.style.display = 'flex';
+  } else {
+    linksBox.style.display = 'none';
+  }
+
+  document.getElementById('edit-studio-btn').style.display = 'none';
+  document.getElementById('read-modal').classList.add('open');
 }
 
 async function loadRoadmap() {
@@ -159,6 +179,7 @@ async function loadRoadmap() {
           <span>${r.is_released ? '[ВЫШЕЛ]' : '[В ПЛАНАХ]'}</span>
         </div>
         <div class="card-title glow-text" style="margin-bottom:0;">${escapeHtml(r.title)}</div>
+        <div style="font-size:10.5px; opacity:0.75; margin-top:8px;">[ПОДРОБНЕЕ ▸]</div>
         ${isAdmin ? `
           <div class="admin-actions" onclick="event.stopPropagation()">
             <button class="crt-btn btn-small" style="margin:0" onclick="openAdminModal('roadmap', ${r.id})">ИЗМЕНИТЬ</button>
@@ -495,7 +516,6 @@ async function submitAdminForm() {
   const method = editingId ? 'PATCH' : 'POST';
   const { error } = await sbFetch(path, { method, body: JSON.stringify(payload) });
 
-  saveBtn.textContent = 'СОХРАНЕНИЕ...';
   saveBtn.textContent = 'СОХРАНИТЬ В БАЗУ'; saveBtn.disabled = false;
   if (error) {
     adminPin = ''; sessionStorage.removeItem('keeper_admin_pin');
@@ -531,5 +551,4 @@ async function deleteItem(table, id, reopenCmd = false) {
 }
 
 initApp();
-
 
