@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://gstatic.com" crossorigin>
   <link href="https://googleapis.com" rel="stylesheet">
   <script src="https://telegram.org"></script>
-  <link rel="stylesheet" href="style.css?v=42" />
+  <link rel="stylesheet" href="style.css?v=45" />
 </head>
 <body>
 
@@ -17,13 +17,13 @@
     <div class="ban-title">ТЕБЕ ЗДЕСЬ НЕ МЕСТО</div>
   </div>
 
-  <!-- ВЕРХНИЙ КИБЕР-HUD -->
+  <!-- ВЕРХНИЙ HUD -->
   <header class="hud-header">
     <div class="hud-top">
       <div class="brand-wrap">
         <span class="status-dot"></span>
-        <div>
-          <div class="brand-title glow-text">KEEPER OS <span class="ver-tag">SYS</span></div>
+        <div class="brand-info">
+          <div class="brand-title glow-text">KEEPER’S BOT <span class="ver-tag">SYS</span></div>
           <div id="admin-badge" class="brand-sub" onclick="changePinManual()">ЗАГРУЗКА ЯДРА...</div>
         </div>
       </div>
@@ -81,7 +81,7 @@
       </div>
 
       <div id="terminal-log" class="crt-box terminal-log">
-        <div class="log-bot">ЯДРО KEEPER OS ГОТОВО К ДИАЛОГУ.
+        <div class="log-bot">ЯДРО KEEPER’S BOT ГОТОВО К ДИАЛОГУ.
 Спрашивайте обычным языком: «когда выйдет игра», «что нового», «о чём проект» — я запоминаю тему разговора и понимаю опечатки.</div>
       </div>
 
@@ -124,8 +124,8 @@
   <!-- МОДАЛЬНЫЕ ОКНА -->
   <div id="settings-modal" class="modal-overlay" onclick="closeModals()">
     <div class="crt-box modal-box" onclick="event.stopPropagation()">
-      <div class="card-title glow-text">НАСТРОЙКИ ТЕРМИНАЛА</div>
-      <div id="settings-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+      <div class="card-title glow-text">НАСТРОЙКИ ИНТЕРФЕЙСА</div>
+      <div id="settings-list" style="display:flex; flex-direction:column; gap:10px;"></div>
       <button class="crt-btn btn-danger" onclick="KeeperSettings.resetDefaults()">СБРОСИТЬ ПО УМОЛЧАНИЮ</button>
       <button class="crt-btn" onclick="closeModals()">ГОТОВО</button>
     </div>
@@ -201,10 +201,10 @@
       if (b) b.textContent = 'ERR: ' + msg;
     };
   </script>
-  <script src="config.js?v=41"></script>
-  <script src="core.js?v=41"></script>
-  <script src="settings.js?v=41"></script>
-  <script src="brain.js?v=41"></script>
-  <script src="app.js?v=41"></script>
+  <script src="config.js?v=45"></script>
+  <script src="core.js?v=45"></script>
+  <script src="settings.js?v=45"></script>
+  <script src="brain.js?v=45"></script>
+  <script src="app.js?v=45"></script>
 </body>
 </html>
