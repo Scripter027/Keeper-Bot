@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>KEEPER’S BOT // TERMINAL</title>
   <script src="https://telegram.org"></script>
-  <link rel="stylesheet" href="style.css?v=9" />
+  <link rel="stylesheet" href="style.css?v=10" />
 </head>
 <body>
 
@@ -93,6 +93,8 @@
       <div id="read-meta" class="card-meta"></div>
       <div id="read-title" class="card-title glow-text"></div>
       <div id="read-body" class="card-desc" style="white-space: pre-wrap;"></div>
+      <div id="read-links" style="display:none; flex-direction:column; gap:8px;"></div>
+      <button id="edit-studio-btn" class="crt-btn btn-small" style="display:none; width:100%;" onclick="closeModals(); openAdminModal('studio')">ИЗМЕНИТЬ КАРТОЧКУ СТУДИИ</button>
       <button class="crt-btn" onclick="closeModals()">ЗАКРЫТЬ</button>
     </div>
   </div>
@@ -156,8 +158,8 @@
       if (b) b.textContent = 'ERR: ' + msg;
     };
   </script>
-  <script src="config.js?v=9"></script>
-  <script src="core.js?v=9"></script>
-  <script src="app.js?v=9"></script>
+  <script src="config.js?v=10"></script>
+  <script src="core.js?v=10"></script>
+  <script src="app.js?v=10"></script>
 </body>
 </html>
