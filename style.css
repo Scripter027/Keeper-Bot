@@ -99,3 +99,40 @@ footer { padding: 8px 16px 16px; display: flex; justify-content: space-between; 
   width: 34px; height: 34px; border-radius: 50%; border: 1.5px solid var(--green); outline: 1px dashed var(--green-dim); outline-offset: -3px;
   background: rgba(3, 10, 3, 0.85); color: var(--green); display: flex; align-items: center; justify-content: center; font-family: inherit; font-size: 15px; cursor: pointer;
 }
+.badge-new {
+  color: #020502;
+  background: var(--green);
+  font-weight: bold;
+  padding: 1px 5px;
+  font-size: 10px;
+  margin-right: 6px;
+  box-shadow: 0 0 8px var(--green);
+}
+
+.quick-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip-btn {
+  background: rgba(3, 10, 3, 0.85);
+  color: var(--green);
+  border: 1px solid var(--green-dim);
+  padding: 5px 8px;
+  font-family: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.chip-btn:active {
+  background: var(--green);
+  color: #020502;
+}
+
+.react-btn.voted {
+  background: var(--green-faint);
+  border-color: var(--green);
+  box-shadow: 0 0 8px rgba(57, 255, 20, 0.35);
+  text-shadow: 0 0 5px var(--green);
+}
