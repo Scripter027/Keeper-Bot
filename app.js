@@ -51,8 +51,9 @@ async function initApp() {
 }
 
 function updateHudStats() {
-  const pubGames = cache.games.filter(x => !x.is_draft).length;
-  const pubNews = cache.news.filter(x => !x.is_draft).length;
+  const now = Date.now();
+  const pubGames = cache.games.filter(x => !x.is_draft && (!x.publish_at || new Date(x.publish_at).getTime() <= now)).length;
+  const pubNews = cache.news.filter(x => !x.is_draft && (!x.publish_at || new Date(x.publish_at).getTime() <= now)).length;
   const el = document.getElementById('hud-stats');
   if (el) el.textContent = `ПРОЕКТОВ: ${pubGames} // ЗАПИСЕЙ: ${pubNews}`;
 }
