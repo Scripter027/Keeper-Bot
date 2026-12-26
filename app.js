@@ -1,3 +1,6 @@
+let reactionsList = [];
+let typingTimer = null;
+
 async function initApp() {
   currentUserObj = getTgUser();
   currentUserId = currentUserObj?.id || 0;
@@ -38,7 +41,41 @@ async function initApp() {
     return;
   }
 
+  await loadReactions();
   await Promise.all([loadNews(), loadGames(), loadRoadmap(), loadCommands()]);
+}
+
+async function loadReactions() {
+  const { data } = await sbFetch('item_reactions?select=item_type,item_id,user_id');
+  reactionsList = data || [];
+}
+
+function renderReactionBtn(type, id, label) {
+  const count = reactionsList.filter(r => r.item_type === type && r.item_id === id).length;
+  const voted = currentUserId && reactionsList.some(r => r.item_type === type && r.item_id === id && r.user_id === currentUserId);
+  return `<button class="crt-btn btn-small react-btn ${voted ? 'voted' : ''}" style="margin:0" onclick="event.stopPropagation(); toggleReaction('${type}', ${id})">[${label} // ${count}]</button>`;
+}
+
+async function toggleReaction(type, id) {
+  if (!currentUserId) return;
+  playClick(740, 0.04);
+  const idx = reactionsList.findIndex(r => r.item_type === type && r.item_id === id && r.user_id === currentUserId);
+  if (idx >= 0) {
+    reactionsList.splice(idx, 1);
+    if (type === 'news') renderNewsList(); else renderGamesList();
+    await sbFetch(`item_reactions?item_type=eq.${type}&item_id=eq.${id}&user_id=eq.${currentUserId}`, { method: 'DELETE' });
+  } else {
+    reactionsList.push({ item_type: type, item_id: id, user_id: currentUserId });
+    if (type === 'news') renderNewsList(); else renderGamesList();
+    await sbFetch('item_reactions', { method: 'POST', body: JSON.stringify({ item_type: type, item_id: id, user_id: currentUserId }) });
+  }
+}
+
+function isFreshItem(item) {
+  if (item.is_draft) return false;
+  const dt = new Date(item.publish_at || item.created_at).getTime();
+  const now = Date.now();
+  return dt <= now && (now - dt) < 48 * 3600 * 1000;
 }
 
 function renderStatusBadge(item) {
@@ -53,23 +90,35 @@ function renderStatusBadge(item) {
 
 async function loadNews() {
   const { data, error } = await sbFetch('news?select=*&order=created_at.desc');
-  const container = document.getElementById('news-list');
-  if (error) { container.innerHTML = `<div class="crt-box card">Ошибка: ${escapeHtml(error)}</div>`; return; }
+  if (error) { document.getElementById('news-list').innerHTML = `<div class="crt-box card">Ошибка: ${escapeHtml(error)}</div>`; return; }
   cache.news = data || [];
+  renderNewsList();
+}
+
+function renderNewsList() {
+  const container = document.getElementById('news-list');
   if (!cache.news.length) { container.innerHTML = '<div class="crt-box card">Записей пока нет.</div>'; return; }
   container.innerHTML = cache.news.map(item => {
     const d = item.publish_at ? new Date(item.publish_at) : new Date(item.created_at);
-    return `<div class="crt-box card" style="margin-bottom:10px" onclick="openNews(${item.id})">${renderStatusBadge(item)}<div class="card-meta"><span>[${escapeHtml(item.tag)}]</span><span>${d.toLocaleDateString('ru-RU')}</span></div><div class="card-title glow-text">${escapeHtml(item.title)}</div><div class="card-desc">${escapeHtml(item.summary)}</div>${isAdmin ? `<div class="admin-actions" onclick="event.stopPropagation()"><button class="crt-btn btn-small" style="margin:0" onclick="openAdminModal('news', ${item.id})">ИЗМЕНИТЬ</button><button class="crt-btn btn-small btn-danger" style="margin:0" onclick="deleteItem('news', ${item.id})">УДАЛИТЬ</button></div>` : ''}</div>`;
+    const newBadge = isFreshItem(item) ? '<span class="badge-new">NEW</span>' : '';
+    return `<div class="crt-box card" style="margin-bottom:10px" onclick="openNews(${item.id})">${renderStatusBadge(item)}<div class="card-meta"><span>${newBadge}[${escapeHtml(item.tag)}]</span><span>👁 ${item.views || 0} // ${d.toLocaleDateString('ru-RU')}</span></div><div class="card-title glow-text">${escapeHtml(item.title)}</div><div class="card-desc">${escapeHtml(item.summary)}</div><div class="admin-actions" onclick="event.stopPropagation()">${renderReactionBtn('news', item.id, 'ПОДДЕРЖАТЬ')}${isAdmin ? `<button class="crt-btn btn-small" style="margin:0" onclick="openAdminModal('news', ${item.id})">ИЗМЕНИТЬ</button><button class="crt-btn btn-small btn-danger" style="margin:0" onclick="deleteItem('news', ${item.id})">УДАЛИТЬ</button>` : ''}</div></div>`;
   }).join('');
 }
 
 async function loadGames() {
   const { data, error } = await sbFetch('games?select=*&order=created_at.desc');
-  const container = document.getElementById('games-list');
-  if (error) { container.innerHTML = `<div class="crt-box card">Ошибка: ${escapeHtml(error)}</div>`; return; }
+  if (error) { document.getElementById('games-list').innerHTML = `<div class="crt-box card">Ошибка: ${escapeHtml(error)}</div>`; return; }
   cache.games = data || [];
+  renderGamesList();
+}
+
+function renderGamesList() {
+  const container = document.getElementById('games-list');
   if (!cache.games.length) { container.innerHTML = '<div class="crt-box card">Список игр пуст.</div>'; return; }
-  container.innerHTML = cache.games.map(g => `<div class="crt-box card" style="margin-bottom:10px">${renderStatusBadge(g)}${g.image_url ? `<img src="${g.image_url}" class="game-cover" alt="cover" />` : ''}<div class="card-meta"><span>СТАТУС: ${escapeHtml(g.status)}</span></div><div class="card-title glow-text">${escapeHtml(g.title)}</div><div class="card-desc">${escapeHtml(g.description)}</div><div class="admin-actions">${g.url ? `<button class="crt-btn btn-small" style="margin:0" onclick="openGameLink('${escapeHtml(g.url)}')">ОТКРЫТЬ ПРОЕКТ</button>` : ''}${isAdmin ? `<button class="crt-btn btn-small" style="margin:0" onclick="openAdminModal('games', ${g.id})">ИЗМЕНИТЬ</button><button class="crt-btn btn-small btn-danger" style="margin:0" onclick="deleteItem('games', ${g.id})">УДАЛИТЬ</button>` : ''}</div></div>`).join('');
+  container.innerHTML = cache.games.map(g => {
+    const newBadge = isFreshItem(g) ? '<span class="badge-new">NEW</span>' : '';
+    return `<div class="crt-box card" style="margin-bottom:10px">${renderStatusBadge(g)}${g.image_url ? `<img src="${g.image_url}" class="game-cover" alt="cover" />` : ''}<div class="card-meta"><span>${newBadge}СТАТУС: ${escapeHtml(g.status)}</span></div><div class="card-title glow-text">${escapeHtml(g.title)}</div><div class="card-desc">${escapeHtml(g.description)}</div><div class="admin-actions">${renderReactionBtn('games', g.id, 'ОГОНЬ')}${g.url ? `<button class="crt-btn btn-small" style="margin:0" onclick="openGameLink('${escapeHtml(g.url)}')">ОТКРЫТЬ ПРОЕКТ</button>` : ''}${isAdmin ? `<button class="crt-btn btn-small" style="margin:0" onclick="openAdminModal('games', ${g.id})">ИЗМЕНИТЬ</button><button class="crt-btn btn-small btn-danger" style="margin:0" onclick="deleteItem('games', ${g.id})">УДАЛИТЬ</button>` : ''}</div></div>`;
+  }).join('');
 }
 
 async function loadRoadmap() {
@@ -95,47 +144,108 @@ function openCommandsManager() {
 
 document.getElementById('terminal-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') handleTerminalSubmit(); });
 
-function appendLog(text, isUser = false) {
+function runChip(cmd) {
+  document.getElementById('terminal-input').value = cmd;
+  handleTerminalSubmit();
+}
+
+function appendUserLog(text) {
   const log = document.getElementById('terminal-log');
   const div = document.createElement('div');
-  div.className = isUser ? 'log-user' : 'log-bot';
-  div.textContent = isUser ? `> ${text}` : text;
+  div.className = 'log-user';
+  div.textContent = `> ${text}`;
   log.appendChild(div);
   log.scrollTop = log.scrollHeight;
+}
+
+function typeBotLog(text) {
+  if (typingTimer) clearInterval(typingTimer);
+  const log = document.getElementById('terminal-log');
+  const div = document.createElement('div');
+  div.className = 'log-bot';
+  log.appendChild(div);
+
+  let i = 0;
+  const step = text.length > 160 ? 3 : 1;
+  typingTimer = setInterval(() => {
+    i += step;
+    if (i >= text.length) {
+      div.textContent = text;
+      clearInterval(typingTimer);
+      typingTimer = null;
+    } else {
+      div.textContent = text.slice(0, i) + '█';
+      if (i % 4 === 0 && soundEnabled && audioCtx) {
+        try {
+          const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+          osc.type = 'square'; osc.frequency.setValueAtTime(950, audioCtx.currentTime);
+          g.gain.setValueAtTime(0.012, audioCtx.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.015);
+          osc.connect(g); g.connect(audioCtx.destination);
+          osc.start(); osc.stop(audioCtx.currentTime + 0.015);
+        } catch (e) {}
+      }
+    }
+    log.scrollTop = log.scrollHeight;
+  }, 18);
 }
 
 function handleTerminalSubmit() {
   const input = document.getElementById('terminal-input');
   const raw = input.value.trim();
   if (!raw) return;
-  playClick(720, 0.045); appendLog(raw, true); input.value = '';
+  playClick(720, 0.045); appendUserLog(raw); input.value = '';
   const q = raw.toLowerCase();
 
-  if (q === 'помощь' || q === 'help' || q === '?') { appendLog('ДОСТУПНЫЕ КОМАНДЫ:\n- СТАТУС — состояние систем\n- ОЧИСТИТЬ — очистить экран\n- Введите название игры или ключевое слово.'); return; }
-  if (q === 'очистить' || q === 'clear') { document.getElementById('terminal-log').innerHTML = ''; return; }
-  if (q === 'статус' || q === 'status') { appendLog(`НОВОСТЕЙ: ${cache.news.length}\nИГР: ${cache.games.length}\nЭТАПОВ ДОРОГИ: ${cache.roadmap.length}\nСИСТЕМА: АКТИВНА.`); return; }
+  if (q === 'помощь' || q === 'help' || q === '?') {
+    typeBotLog('ДОСТУПНЫЕ КОМАНДЫ:\n- СТАТУС — состояние систем\n- ПОСЛЕДНЯЯ ИГРА — свежий релиз\n- СВЕЖАЯ НОВОСТЬ — крайний пост\n- ОЧИСТИТЬ — очистить экран');
+    return;
+  }
+  if (q === 'очистить' || q === 'clear') {
+    if (typingTimer) clearInterval(typingTimer);
+    document.getElementById('terminal-log').innerHTML = '';
+    return;
+  }
+  if (q === 'статус' || q === 'status') {
+    typeBotLog(`НОВОСТЕЙ: ${cache.news.length}\nИГР: ${cache.games.length}\nЭТАПОВ ДОРОГИ: ${cache.roadmap.length}\nСИСТЕМА: АКТИВНА.`);
+    return;
+  }
+  if (q === 'последняя игра') {
+    const g = cache.games.find(x => !x.is_draft);
+    typeBotLog(g ? `[ПОСЛЕДНИЙ ПРОЕКТ: ${g.title.toUpperCase()}]\nСтатус: ${g.status}\n${g.description}` : 'В каталоге пока нет опубликованных игр.');
+    return;
+  }
+  if (q === 'свежая новость') {
+    const n = cache.news.find(x => !x.is_draft);
+    typeBotLog(n ? `[ПОСЛЕДНЯЯ НОВОСТЬ]\n${n.title}\n${n.summary}` : 'Новостей пока нет.');
+    return;
+  }
 
   const exactCmd = cache.commands.find(c => q.includes(c.keyword.toLowerCase()));
-  if (exactCmd) { appendLog(exactCmd.response); return; }
+  if (exactCmd) { typeBotLog(exactCmd.response); return; }
 
   const words = q.split(/\s+/).filter(w => w.length > 2);
   for (const word of words) {
     const g = cache.games.find(x => !x.is_draft && (x.title.toLowerCase().includes(word) || x.description.toLowerCase().includes(word)));
-    if (g) { appendLog(`[ПРОЕКТ: ${g.title.toUpperCase()}]\nСтатус: ${g.status}\n${g.description}`); return; }
+    if (g) { typeBotLog(`[ПРОЕКТ: ${g.title.toUpperCase()}]\nСтатус: ${g.status}\n${g.description}`); return; }
     const r = cache.roadmap.find(x => !x.is_draft && (x.title.toLowerCase().includes(word) || x.description.toLowerCase().includes(word)));
-    if (r) { appendLog(`[ДОРОГА // ${r.phase.toUpperCase()}]\n${r.title}: ${r.description}`); return; }
+    if (r) { typeBotLog(`[ДОРОГА // ${r.phase.toUpperCase()}]\n${r.title}: ${r.description}`); return; }
     const n = cache.news.find(x => !x.is_draft && (x.title.toLowerCase().includes(word) || x.content.toLowerCase().includes(word)));
-    if (n) { appendLog(`[НОВОСТЬ]\n${n.title}: ${n.summary}`); return; }
+    if (n) { typeBotLog(`[НОВОСТЬ]\n${n.title}: ${n.summary}`); return; }
   }
-  appendLog('ЗАПРОС ОБРАБОТАН: Совпадений не найдено. Введите ПОМОЩЬ.');
+  typeBotLog('ЗАПРОС ОБРАБОТАН: Совпадений не найдено. Нажмите [ПОМОЩЬ].');
 }
 
 function openNews(id) {
   playClick(600);
   const item = cache.news.find(n => n.id === id);
   if (!item) return;
+  item.views = (item.views || 0) + 1;
+  renderNewsList();
+  sbFetch('rpc/increment_news_view', { method: 'POST', body: JSON.stringify({ p_news_id: id }) });
+
   const d = item.publish_at ? new Date(item.publish_at) : new Date(item.created_at);
-  document.getElementById('read-meta').textContent = `[${item.tag}] // ${d.toLocaleDateString('ru-RU')}`;
+  document.getElementById('read-meta').textContent = `[${item.tag}] // 👁 ${item.views} // ${d.toLocaleDateString('ru-RU')}`;
   document.getElementById('read-title').textContent = item.title;
   document.getElementById('read-body').textContent = item.content;
   document.getElementById('read-modal').classList.add('open');
