@@ -1,10 +1,8 @@
-@import url('https://googleapis.com');
-
 :root {
-  --bg-deep: #040c06;
-  --bg-glow: #0d2b12;
-  --glass: rgba(7, 24, 10, 0.82);
-  --glass-dock: rgba(6, 22, 9, 0.88);
+  --bg-deep: #020503;
+  --bg-glow: #071a0b;
+  --glass: rgba(4, 14, 6, 0.88);
+  --glass-dock: rgba(3, 12, 5, 0.94);
   --green: #39ff14;
   --green-mid: rgba(57, 255, 20, 0.55);
   --green-dim: rgba(57, 255, 20, 0.25);
@@ -22,20 +20,20 @@ body {
   margin: 0; padding: 0; min-height: 100vh; min-height: 100dvh;
   background-color: var(--bg-deep);
   background-image:
-    radial-gradient(circle at 50% 15%, var(--bg-glow) 0%, transparent 72%),
-    radial-gradient(circle at 50% 95%, rgba(13, 43, 18, 0.75) 0%, transparent 65%),
-    linear-gradient(rgba(57, 255, 20, 0.04) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(57, 255, 20, 0.04) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 24px 24px, 24px 24px;
+    radial-gradient(circle at 50% 20%, var(--bg-glow) 0%, transparent 72%),
+    linear-gradient(rgba(57, 255, 20, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(57, 255, 20, 0.03) 1px, transparent 1px);
+  background-size: 100% 100%, 24px 24px, 24px 24px;
   color: var(--green);
   overflow-x: hidden; display: flex; flex-direction: column;
   animation: bootScreen 0.45s var(--ease) forwards;
 }
 
+/* Тот самый шрифт печатной машинки с кириллическими засечками как на скриншоте */
 body, input, textarea, select, button,
 .brand-title, .card-title, .crt-btn, .nav-btn, .ban-title, .hud-pill {
-  font-family: 'Courier Prime', 'Courier New', Courier, monospace !important;
-  letter-spacing: 0.12em !important;
+  font-family: 'Courier New', 'PT Mono', Courier, monospace !important;
+  letter-spacing: 0.14em !important;
 }
 
 .card-title, .crt-btn, .nav-btn, .hud-pill, .brand-title, .section-header {
@@ -47,14 +45,15 @@ body, input, textarea, select, button,
   100% { opacity: 1; filter: brightness(1); }
 }
 
+/* Частые тонкие полосы ЭЛТ */
 body::before {
   content: ""; position: fixed; inset: 0;
   background: repeating-linear-gradient(
     to bottom,
     transparent 0px,
     transparent 1.5px,
-    rgba(0, 0, 0, 0.34) 2px,
-    rgba(0, 0, 0, 0.34) 3px
+    rgba(0, 0, 0, 0.36) 2px,
+    rgba(0, 0, 0, 0.36) 3px
   );
   pointer-events: none; z-index: 998;
 }
@@ -84,7 +83,7 @@ body::after {
 .hud-header {
   position: sticky; top: 0; z-index: 40;
   padding: 10px 12px 8px;
-  background: linear-gradient(to bottom, rgba(5, 18, 8, 0.92) 70%, transparent);
+  background: linear-gradient(to bottom, rgba(2, 5, 3, 0.94) 70%, transparent);
 }
 
 .hud-top {
@@ -125,13 +124,13 @@ body::after {
 
 .hud-controls { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
 .hud-pill {
-  background: rgba(6, 22, 8, 0.9); color: var(--green);
+  background: rgba(4, 14, 6, 0.9); color: var(--green);
   padding: 5px 7px; font-size: 9.5px; font-weight: bold; cursor: pointer; white-space: nowrap;
 }
 .hud-pill:active { background: var(--green); color: #020502; }
 
 .hud-icon-btn {
-  width: 25px; height: 25px; border-radius: 50%; background: rgba(6, 22, 8, 0.9);
+  width: 25px; height: 25px; border-radius: 50%; background: rgba(4, 14, 6, 0.9);
   color: var(--green); border: 1px solid var(--green); font-size: 11px;
   font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
 }
@@ -153,11 +152,11 @@ main { flex: 1; padding: 6px 12px calc(94px + env(safe-area-inset-bottom)); disp
   font-size: 10.5px; opacity: 0.88; padding: 2px;
 }
 
-/* Двойная рамка и мягкое неоновое свечение */
+/* Двойная рамка (сплошная + внутренний пунктир как на скриншоте) */
 .crt-box, .hud-top, .crt-btn {
   border: 1px solid var(--green) !important;
   outline: 1px dashed var(--green-mid) !important;
-  outline-offset: -4px;
+  outline-offset: -3px;
   box-shadow: 0 0 12px rgba(57, 255, 20, 0.22), inset 0 0 8px rgba(57, 255, 20, 0.08) !important;
 }
 
@@ -187,7 +186,7 @@ main { flex: 1; padding: 6px 12px calc(94px + env(safe-area-inset-bottom)); disp
 .game-cover { width: 100%; max-height: 220px; object-fit: cover; border: 1px solid var(--green-mid); margin-bottom: 13px; display: block; }
 
 .crt-btn {
-  width: 100%; padding: 12px 12px; background: rgba(7, 24, 10, 0.92); color: var(--green);
+  width: 100%; padding: 12px 12px; background: rgba(4, 14, 6, 0.92); color: var(--green);
   font-size: 12px; font-weight: bold; cursor: pointer;
   transition: transform 0.16s var(--ease), background 0.2s ease, color 0.2s ease;
 }
@@ -225,7 +224,7 @@ main { flex: 1; padding: 6px 12px calc(94px + env(safe-area-inset-bottom)); disp
 
 .quick-chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
 .chip-btn {
-  flex-shrink: 0; background: rgba(6, 20, 8, 0.92); color: var(--green);
+  flex-shrink: 0; background: rgba(4, 14, 6, 0.92); color: var(--green);
   border: 1px solid var(--green-mid); padding: 8px 10px; font-size: 10.5px; cursor: pointer;
 }
 .chip-btn:active { background: var(--green); color: #020502; }
@@ -266,7 +265,7 @@ main { flex: 1; padding: 6px 12px calc(94px + env(safe-area-inset-bottom)); disp
 
 /* Модальные окна */
 .modal-overlay {
-  position: fixed; inset: 0; background: rgba(2, 8, 3, 0.82);
+  position: fixed; inset: 0; background: rgba(2, 5, 3, 0.85);
   backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
   display: flex; align-items: center; justify-content: center; padding: 14px; z-index: 100;
   opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.25s var(--ease);
@@ -281,7 +280,7 @@ main { flex: 1; padding: 6px 12px calc(94px + env(safe-area-inset-bottom)); disp
 
 .form-field { display: flex; flex-direction: column; gap: 6px; font-size: 11px; }
 .form-field input, .form-field textarea, .form-field select {
-  background: #030b04; border: 1px solid var(--green-mid); color: var(--green);
+  background: #020803; border: 1px solid var(--green-mid); color: var(--green);
   padding: 10px; font-size: 14px; outline: none; color-scheme: dark; width: 100%;
 }
 .form-field textarea { min-height: 90px; resize: vertical; }
