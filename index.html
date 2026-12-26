@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>KEEPER’S BOT // TERMINAL</title>
+  <title>KEEPER’S BOT // CYBERDECK 2.0</title>
   <script src="https://telegram.org"></script>
-  <link rel="stylesheet" href="style.css?v=11" />
+  <link rel="stylesheet" href="style.css?v=30" />
 </head>
 <body>
 
@@ -14,36 +14,48 @@
     <div class="ban-title">ТЕБЕ ЗДЕСЬ НЕ МЕСТО</div>
   </div>
 
-  <header>
-    <div class="crt-box top-banner glow-text">
-      <span><span class="status-dot"></span>KEEPER’S BOT</span>
-      <div style="display:flex; align-items:center; gap:8px;">
-        <button class="crt-btn btn-small admin-only" style="display:none; margin:0; padding:4px 8px;" onclick="openBanManager()">ДОСТУП</button>
-        <span id="clock-display">00:00:00</span>
+  <!-- ВЕРХНИЙ КИБЕР-HUD -->
+  <header class="hud-header">
+    <div class="hud-top">
+      <div class="brand-wrap">
+        <span class="status-dot"></span>
+        <div>
+          <div class="brand-title glow-text">KEEPER OS <span class="ver-tag">2.0</span></div>
+          <div id="admin-badge" class="brand-sub" onclick="changePinManual()">ЗАГРУЗКА ЯДРА...</div>
+        </div>
       </div>
+
+      <div class="live-bars" aria-hidden="true">
+        <span></span><span></span><span></span><span></span><span></span>
+      </div>
+
+      <div class="hud-controls">
+        <button class="hud-pill admin-only" style="display:none;" onclick="openBanManager()">ДОСТУП</button>
+        <button id="sound-toggle" class="hud-pill" onclick="toggleSound()">ЗВУК: ВКЛ</button>
+        <button class="hud-icon-btn glow-text" onclick="showHelpModal()">?</button>
+      </div>
+    </div>
+
+    <div class="hud-telemetry">
+      <span id="hud-stats">СИНХРОНИЗАЦИЯ АРХИВА...</span>
+      <span id="clock-display">00:00:00</span>
     </div>
   </header>
 
-  <nav>
-    <button class="nav-btn active" data-tab="news">НОВОСТИ</button>
-    <button class="nav-btn" data-tab="games">ИГРЫ</button>
-    <button class="nav-btn" data-tab="roadmap">ДОРОГА</button>
-    <button class="nav-btn" data-tab="panel">ПАНЕЛЬ</button>
-  </nav>
-
+  <!-- ОСНОВНОЙ ЭКРАН -->
   <main>
     <section id="tab-news" class="tab-section active">
       <div class="section-header">
-        <span>// ЛЕНТА СОБЫТИЙ СТУДИИ</span>
-        <button class="crt-btn btn-small admin-only" style="display:none" onclick="openAdminModal('news')">+ ПОСТ</button>
+        <span>// СВОДКА СОБЫТИЙ</span>
+        <button class="crt-btn btn-small admin-only" style="display:none; margin:0;" onclick="openAdminModal('news')">+ ПОСТ</button>
       </div>
       <div id="news-list"><div class="crt-box card">Подключение к архиву...</div></div>
     </section>
 
     <section id="tab-games" class="tab-section">
       <div class="section-header">
-        <span>// ПРОЕКТЫ KEEPER ENTERTAINMENT</span>
-        <button class="crt-btn btn-small admin-only" style="display:none" onclick="openAdminModal('games')">+ ИГРА</button>
+        <span>// КАТАЛОГ ПРОЕКТОВ</span>
+        <button class="crt-btn btn-small admin-only" style="display:none; margin:0;" onclick="openAdminModal('games')">+ ИГРА</button>
       </div>
       <div id="games-list"><div class="crt-box card">Сканирование каталога...</div></div>
     </section>
@@ -51,43 +63,62 @@
     <section id="tab-roadmap" class="tab-section">
       <div class="section-header">
         <span>// ВЕКТОР РАЗВИТИЯ</span>
-        <button class="crt-btn btn-small admin-only" style="display:none" onclick="openAdminModal('roadmap')">+ ЭТАП</button>
+        <button class="crt-btn btn-small admin-only" style="display:none; margin:0;" onclick="openAdminModal('roadmap')">+ ЭТАП</button>
       </div>
       <div id="roadmap-list"><div class="crt-box card">Синхронизация маршрута...</div></div>
     </section>
 
     <section id="tab-panel" class="tab-section">
       <div class="section-header">
-        <span>// ИНТЕРАКТИВНЫЙ ТЕРМИНАЛ</span>
+        <span>// НЕЙРО-КОНСОЛЬ v2.0</span>
         <div style="display:flex; gap:6px;">
-          <button class="crt-btn btn-small admin-only" style="display:none" onclick="openCommandsManager()">СПИСОК</button>
-          <button class="crt-btn btn-small admin-only" style="display:none" onclick="openAdminModal('commands')">+ КОМАНДА</button>
+          <button class="crt-btn btn-small admin-only" style="display:none; margin:0;" onclick="openCommandsManager()">БАЗА</button>
+          <button class="crt-btn btn-small admin-only" style="display:none; margin:0;" onclick="openAdminModal('commands')">+ ОТВЕТ</button>
         </div>
       </div>
+
       <div id="terminal-log" class="crt-box terminal-log">
-        <div class="log-bot">СИСТЕМА KEEPER OS ГОТОВА К РАБОТЕ.
-Выберите команду ниже или введите свой запрос.</div>
+        <div class="log-bot">ЯДРО KEEPER OS 2.0 ГОТОВО К ДИАЛОГУ.
+Спрашивайте обычным языком: «когда выйдет игра», «что нового», «о чём проект» — я запоминаю тему разговора и понимаю опечатки.</div>
       </div>
+
       <div class="quick-chips">
-        <button class="chip-btn" onclick="runChip('ПОМОЩЬ')">[ПОМОЩЬ]</button>
-        <button class="chip-btn" onclick="runChip('СТАТУС')">[СТАТУС]</button>
-        <button class="chip-btn" onclick="runChip('ПОСЛЕДНЯЯ ИГРА')">[ПОСЛЕДНЯЯ ИГРА]</button>
-        <button class="chip-btn" onclick="runChip('СВЕЖАЯ НОВОСТЬ')">[СВЕЖАЯ НОВОСТЬ]</button>
+        <button class="chip-btn" onclick="runChip('Что нового?')">[ЧТО НОВОГО?]</button>
+        <button class="chip-btn" onclick="runChip('Какие есть игры?')">[ВСЕ ИГРЫ]</button>
+        <button class="chip-btn" onclick="runChip('Когда релиз?')">[КОГДА РЕЛИЗ?]</button>
+        <button class="chip-btn" onclick="runChip('О студии')">[О СТУДИИ]</button>
+        <button class="chip-btn" onclick="runChip('Кто я?')">[ПРОФИЛЬ]</button>
       </div>
-      <div class="crt-box input-wrap">
+
+      <div class="terminal-bar crt-box">
         <span class="glow-text">&gt;</span>
-        <input type="text" id="terminal-input" placeholder="ВВЕДИТЕ ЗАПРОС..." autocomplete="off" />
+        <input type="text" id="terminal-input" placeholder="Спросите о проекте или планах..." autocomplete="off" />
+        <button class="send-btn" onclick="handleTerminalSubmit()">ПУСК</button>
       </div>
-      <button class="crt-btn glow-text" onclick="handleTerminalSubmit()">ВВОД</button>
     </section>
   </main>
 
-  <footer>
-    <button class="circle-btn glow-text" onclick="showHelpModal()">?</button>
-    <span id="admin-badge" style="opacity:0.6; font-size:11px; cursor:pointer;" onclick="changePinManual()">ИНИЦИАЛИЗАЦИЯ...</span>
-    <button id="sound-toggle" class="nav-btn" style="padding: 6px 10px;" onclick="toggleSound()">ЗВУК: ВКЛ</button>
-  </footer>
+  <!-- НИЖНЯЯ ДОК-ПАНЕЛЬ -->
+  <nav class="bottom-dock">
+    <button class="nav-btn active" data-tab="news">
+      <span class="nav-ico">[≡]</span>
+      <span>НОВОСТИ</span>
+    </button>
+    <button class="nav-btn" data-tab="games">
+      <span class="nav-ico">[◈]</span>
+      <span>ИГРЫ</span>
+    </button>
+    <button class="nav-btn" data-tab="roadmap">
+      <span class="nav-ico">[⚑]</span>
+      <span>ДОРОГА</span>
+    </button>
+    <button class="nav-btn" data-tab="panel">
+      <span class="nav-ico">[&gt;_]</span>
+      <span>ПАНЕЛЬ</span>
+    </button>
+  </nav>
 
+  <!-- МОДАЛЬНЫЕ ОКНА -->
   <div id="read-modal" class="modal-overlay" onclick="closeModals()">
     <div class="crt-box modal-box" onclick="event.stopPropagation()">
       <div id="read-meta" class="card-meta"></div>
@@ -110,7 +141,7 @@
 
   <div id="commands-modal" class="modal-overlay" onclick="closeModals()">
     <div class="crt-box modal-box" onclick="event.stopPropagation()">
-      <div class="card-title glow-text">КОМАНДЫ ТЕРМИНАЛА</div>
+      <div class="card-title glow-text">БАЗА ЗНАНИЙ КОНСОЛИ</div>
       <div id="commands-list-container" style="display:flex; flex-direction:column; gap:8px;"></div>
       <button class="crt-btn" style="opacity:0.7" onclick="closeModals()">ЗАКРЫТЬ</button>
     </div>
@@ -133,7 +164,7 @@
         </div>
       </div>
       <div class="form-field">
-        <label>СПИСОК ПОЛЬЗОВАТЕЛЕЙ И БАНОВ</label>
+        <label>ПОСЕТИТЕЛИ И БЛОКИРОВКИ</label>
         <div id="users-list-container" style="display:flex; flex-direction:column; gap:6px;">Загрузка...</div>
       </div>
       <button class="crt-btn" style="opacity:0.7" onclick="closeModals()">ЗАКРЫТЬ</button>
@@ -158,8 +189,9 @@
       if (b) b.textContent = 'ERR: ' + msg;
     };
   </script>
-  <script src="config.js?v=11"></script>
-  <script src="core.js?v=11"></script>
-  <script src="app.js?v=11"></script>
+  <script src="config.js?v=30"></script>
+  <script src="core.js?v=30"></script>
+  <script src="brain.js?v=30"></script>
+  <script src="app.js?v=30"></script>
 </body>
 </html>
