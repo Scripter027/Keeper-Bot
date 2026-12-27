@@ -273,7 +273,7 @@ function openCommandsManager() {
   container.innerHTML = cache.commands.length ? cache.commands.map(c => `<div class="crt-box card"><div class="card-title glow-text" style="font-size:14px;">&gt; ${escapeHtml(c.keyword)}</div><div class="card-desc">${escapeHtml(c.response)}</div><div class="admin-actions"><button class="crt-btn btn-small" style="margin:0" onclick="closeModals(); openAdminModal('commands', ${c.id})">ИЗМЕНИТЬ</button><button class="crt-btn btn-small btn-danger" style="margin:0" onclick="deleteItem('terminal_commands', ${c.id}, true)">УДАЛИТЬ</button></div></div>`).join('') : '<div class="card-desc">Команд пока нет.</div>';
   document.getElementById('commands-modal').classList.add('open');
 }
-/* === РАЗДЕЛ ПОДДЕРЖКИ (ТОЛЬКО ПРОСМОТР, БЕЗ ОТВЕТОВ И УДАЛЕНИЯ) === */
+/* === РАЗДЕЛ ПОДДЕРЖКИ (ОТПРАВКА, ОТВЕТЫ И УДАЛЕНИЕ) === */
 function renderSupportSection() {
   const linksBox = document.getElementById('support-links-box');
   const linksList = document.getElementById('support-links-list');
@@ -289,23 +289,38 @@ function renderSupportSection() {
   renderMyTickets();
 }
 
-function renderMyTickets() {
+async function renderMyTickets() {
   const wrap = document.getElementById('my-tickets-wrap');
   const list = document.getElementById('my-tickets-list');
   if (!wrap || !list) return;
-  let saved = [];
-  try { saved = JSON.parse(localStorage.getItem('keepers_my_tickets_v1')) || []; } catch (e) {}
-  if (!saved.length) {
+
+  if (!currentUserId) {
     wrap.style.display = 'none';
     return;
   }
+
+  const { data } = await sbFetch(`support_tickets?select=*&user_id=eq.${currentUserId}&order=created_at.desc`);
+  if (!data || !data.length) {
+    wrap.style.display = 'none';
+    return;
+  }
+
   wrap.style.display = 'block';
-  list.innerHTML = saved.map(t => `
-    <div class="crt-box card" style="padding:12px;">
-      <div class="card-meta"><span class="tag-pill">${escapeHtml(t.category)}</span><span>${escapeHtml(t.date)}</span></div>
-      <div class="card-desc" style="font-size:12.5px;">${escapeHtml(t.message)}</div>
-    </div>
-  `).join('');
+  list.innerHTML = data.map(t => {
+    const d = new Date(t.created_at).toLocaleDateString('ru-RU');
+    const replyBlock = t.admin_reply
+      ? `<div style="margin-top:10px; padding-top:8px; border-top:1px dashed var(--green-mid); font-size:12px;">
+           <span class="tag-pill">ОТВЕТ СТУДИИ</span>
+           <div style="margin-top:6px; white-space:pre-wrap;">${escapeHtml(t.admin_reply)}</div>
+         </div>`
+      : `<div style="margin-top:8px; font-size:10px; opacity:0.65;">[ОЖИДАЕТ ОТВЕТА]</div>`;
+    return `
+      <div class="crt-box card" style="padding:12px;">
+        <div class="card-meta"><span class="tag-pill">${escapeHtml(t.category)}</span><span>${d}</span></div>
+        <div class="card-desc" style="font-size:12.5px;">${escapeHtml(t.message)}</div>
+        ${replyBlock}
+      </div>`;
+  }).join('');
 }
 
 async function submitSupportTicket() {
@@ -321,8 +336,8 @@ async function submitSupportTicket() {
   }
 
   const lastSent = Number(localStorage.getItem('keepers_ticket_ts') || 0);
-  if (Date.now() - lastSent < 45000) {
-    alert('Подождите немного перед отправкой следующего сообщения.');
+  if (Date.now() - lastSent < 30000) {
+    alert('Подождите 30 секунд перед отправкой следующего сообщения.');
     return;
   }
 
@@ -351,18 +366,8 @@ async function submitSupportTicket() {
   }
 
   localStorage.setItem('keepers_ticket_ts', String(Date.now()));
-  try {
-    const saved = JSON.parse(localStorage.getItem('keepers_my_tickets_v1')) || [];
-    saved.unshift({
-      category,
-      message: text,
-      date: new Date().toLocaleDateString('ru-RU')
-    });
-    localStorage.setItem('keepers_my_tickets_v1', JSON.stringify(saved.slice(0, 10)));
-  } catch (e) {}
-
   msgInput.value = '';
-  renderMyTickets();
+  await renderMyTickets();
   alert('Обращение доставлено в студию!');
 }
 
@@ -394,9 +399,58 @@ async function refreshSupportTickets() {
       <div class="crt-box card" style="padding:12px;">
         <div class="card-meta"><span class="tag-pill">${escapeHtml(t.category)}</span><span>${d}</span></div>
         <div style="font-size:10px; opacity:0.75; margin-bottom:6px;">ОТ: ${escapeHtml(author)}</div>
-        <div class="card-desc" style="font-size:12.5px;">${escapeHtml(t.message)}</div>
+        <div class="card-desc" style="font-size:12.5px; margin-bottom:10px;">${escapeHtml(t.message)}</div>
+        <div class="form-field">
+          <label>ОТВЕТ СТУДИИ (УВИДИТ ИГРОК):</label>
+          <textarea id="reply-box-${t.id}" style="min-height:60px;" placeholder="Напишите ответ...">${escapeHtml(t.admin_reply || '')}</textarea>
+        </div>
+        <div class="admin-actions">
+          <button class="crt-btn btn-small" style="margin:0;" onclick="replySupportTicket(${t.id})">ОТВЕТИТЬ</button>
+          ${t.username ? `<button class="crt-btn btn-small" style="margin:0;" onclick="openGameLink('https://t.me{escapeHtml(t.username)}')">ЛС В ТГ</button>` : ''}
+          <button class="crt-btn btn-small btn-danger" style="margin:0;" onclick="deleteSupportTicket(${t.id})">УДАЛИТЬ</button>
+        </div>
       </div>`;
   }).join('');
+}
+
+async function replySupportTicket(id) {
+  const box = document.getElementById('reply-box-' + id);
+  const replyText = (box?.value || '').trim();
+  if (!replyText) {
+    alert('Введите текст ответа.');
+    return;
+  }
+  playClick(780, 0.05);
+  const { error } = await sbFetch(`support_tickets?id=eq.${id}`, {
+    method: 'PATCH',
+    headers: { 'Prefer': 'return=minimal' },
+    body: JSON.stringify({
+      admin_reply: replyText,
+      replied_at: new Date().toISOString()
+    })
+  });
+  if (error) {
+    alert('Ошибка сохранения ответа: ' + error);
+    return;
+  }
+  alert('Ответ сохранён! Игрок увидит его во вкладке «Поддержка».');
+  await refreshSupportTickets();
+  await renderMyTickets();
+}
+
+async function deleteSupportTicket(id) {
+  playClick(450, 0.05);
+  if (!confirm('Удалить это обращение?')) return;
+  const { error } = await sbFetch(`support_tickets?id=eq.${id}`, {
+    method: 'DELETE',
+    headers: { 'Prefer': 'return=minimal' }
+  });
+  if (error) {
+    alert('Ошибка удаления: ' + error);
+    return;
+  }
+  await refreshSupportTickets();
+  await renderMyTickets();
 }
 
 /* === НЕЙРО-КОНСОЛЬ === */
@@ -702,6 +756,7 @@ async function submitAdminForm() {
   const method = editingId ? 'PATCH' : 'POST';
   const { error } = await sbFetch(path, { method, body: JSON.stringify(payload) });
 
+  saveBtn.textContent = 'СОХРАНЕНИЕ...';
   saveBtn.textContent = 'СОХРАНИТЬ В БАЗУ'; saveBtn.disabled = false;
   if (error) {
     adminPin = ''; sessionStorage.removeItem('keeper_admin_pin');
@@ -737,3 +792,4 @@ async function deleteItem(table, id, reopenCmd = false) {
 }
 
 initApp();
+
