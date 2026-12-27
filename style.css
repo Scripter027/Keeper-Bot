@@ -77,6 +77,47 @@ body::after {
 
 .glow-text { animation: textBreath 3.5s ease-in-out infinite, microDrift 6s infinite; }
 
+/* Экран загрузки с логотипом */
+#boot-splash {
+  position: fixed; inset: 0; z-index: 950;
+  background-color: #020503;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 20px; gap: 18px;
+  transition: opacity 0.45s var(--ease), visibility 0.45s var(--ease);
+}
+#boot-splash.hide {
+  opacity: 0; visibility: hidden; pointer-events: none;
+}
+#boot-splash img {
+  width: 100%; max-width: 460px; max-height: 55vh; object-fit: contain;
+  border: 1px solid var(--green);
+  outline: 1px dashed var(--green-mid);
+  outline-offset: -4px;
+  box-shadow: 0 0 24px rgba(57, 255, 20, 0.25);
+  animation: bootLogoPulse 2s ease-in-out infinite;
+}
+@keyframes bootLogoPulse {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.18); }
+}
+.boot-bar-wrap {
+  width: 100%; max-width: 320px; height: 8px;
+  border: 1px solid var(--green); padding: 1px; background: rgba(4, 14, 6, 0.9);
+}
+.boot-bar-fill {
+  height: 100%; width: 0%; background: var(--green);
+  box-shadow: 0 0 10px var(--green);
+  animation: bootLoadFill 1.1s var(--ease) forwards;
+}
+@keyframes bootLoadFill {
+  0% { width: 0%; }
+  60% { width: 75%; }
+  100% { width: 100%; }
+}
+.boot-status {
+  font-size: 10.5px; letter-spacing: 0.14em; opacity: 0.85; text-align: center;
+}
+
 /* Верхний тактический HUD */
 .hud-header {
   position: sticky; top: 0; z-index: 40;
@@ -134,8 +175,14 @@ body::after {
 }
 
 .hud-telemetry {
-  display: flex; justify-content: space-between; gap: 6px; padding: 5px 4px 0;
-  font-size: 9.5px; opacity: 0.78;
+  display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 5px 4px 0;
+  font-size: 9px; opacity: 0.78; letter-spacing: 0.06em !important;
+}
+.hud-telemetry span:first-child {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.hud-telemetry span:last-child {
+  flex-shrink: 0;
 }
 
 /* Основной контент */
@@ -162,7 +209,6 @@ main { flex: 1; padding: 6px 12px calc(94px + env(safe-area-inset-bottom)); disp
 .filter-chip.active {
   background: var(--green); color: #020502; border-color: var(--green);
 }
-
 /* Двойная рамка */
 .crt-box, .hud-top, .crt-btn {
   border: 1px solid var(--green) !important;
