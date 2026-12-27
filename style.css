@@ -29,7 +29,6 @@ body {
   animation: bootScreen 0.45s var(--ease) forwards;
 }
 
-/* Тот самый шрифт печатной машинки с кириллическими засечками как на скриншоте */
 body, input, textarea, select, button,
 .brand-title, .card-title, .crt-btn, .nav-btn, .ban-title, .hud-pill {
   font-family: 'Courier New', 'PT Mono', Courier, monospace !important;
@@ -45,7 +44,6 @@ body, input, textarea, select, button,
   100% { opacity: 1; filter: brightness(1); }
 }
 
-/* Частые тонкие полосы ЭЛТ */
 body::before {
   content: ""; position: fixed; inset: 0;
   background: repeating-linear-gradient(
@@ -142,7 +140,7 @@ body::after {
 
 /* Основной контент */
 main { flex: 1; padding: 6px 12px calc(94px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; }
-.tab-section { display: none; flex-direction: column; gap: 14px; }
+.tab-section { display: none; flex-direction: column; gap: 12px; }
 .tab-section.active { display: flex; animation: slideUp 0.28s var(--ease) forwards; }
 
 @keyframes slideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
@@ -152,7 +150,20 @@ main { flex: 1; padding: 6px 12px calc(94px + env(safe-area-inset-bottom)); disp
   font-size: 10.5px; opacity: 0.88; padding: 2px;
 }
 
-/* Двойная рамка (сплошная + внутренний пунктир как на скриншоте) */
+/* Фильтры по тегам */
+.filter-bar {
+  display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px;
+}
+.filter-chip {
+  flex-shrink: 0; background: rgba(4, 14, 6, 0.85); color: var(--green);
+  border: 1px solid var(--green-dim); padding: 6px 9px; font-size: 9.5px;
+  font-weight: bold; cursor: pointer; letter-spacing: 0.08em !important;
+}
+.filter-chip.active {
+  background: var(--green); color: #020502; border-color: var(--green);
+}
+
+/* Двойная рамка */
 .crt-box, .hud-top, .crt-btn {
   border: 1px solid var(--green) !important;
   outline: 1px dashed var(--green-mid) !important;
@@ -182,6 +193,7 @@ main { flex: 1; padding: 6px 12px calc(94px + env(safe-area-inset-bottom)); disp
 
 .badge-draft { color: var(--amber); border: 1px solid var(--amber); background: rgba(255, 176, 0, 0.12); padding: 3px 7px; font-size: 9.5px; display: inline-block; margin-bottom: 8px; }
 .badge-new { color: #020502; background: var(--green); font-weight: bold; padding: 2px 6px; font-size: 9.5px; margin-right: 6px; box-shadow: 0 0 8px var(--green); }
+.badge-unread { border: 1px solid var(--green); color: var(--green); padding: 1px 5px; font-size: 9px; margin-right: 6px; }
 
 .game-cover { width: 100%; max-height: 220px; object-fit: cover; border: 1px solid var(--green-mid); margin-bottom: 13px; display: block; }
 
@@ -238,28 +250,29 @@ main { flex: 1; padding: 6px 12px calc(94px + env(safe-area-inset-bottom)); disp
 }
 .send-btn:active { transform: scale(0.95); }
 
-/* Нижний док навигации */
+/* Нижний док навигации (5 вкладок) */
 .bottom-dock {
   position: fixed; bottom: 0; left: 0; right: 0; z-index: 50;
   background: var(--glass-dock); border-top: 1px solid var(--green-mid);
   box-shadow: 0 -4px 20px rgba(57, 255, 20, 0.12);
   backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
-  padding: 8px 10px calc(10px + env(safe-area-inset-bottom));
-  display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px;
+  padding: 7px 6px calc(9px + env(safe-area-inset-bottom));
+  display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px;
 }
 .nav-btn {
   position: relative; background: transparent; color: rgba(57, 255, 20, 0.65); border: 1px solid transparent;
-  padding: 9px 2px; font-size: 10px; font-weight: bold;
+  padding: 8px 1px; font-size: 8.5px; font-weight: bold; letter-spacing: 0.04em !important;
   cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px;
-  transition: all 0.2s var(--ease);
+  transition: all 0.2s var(--ease); min-width: 0; overflow: hidden;
 }
-.nav-ico { font-size: 13.5px; }
+.nav-ico { font-size: 13px; }
+.nav-btn span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .nav-btn.active {
   color: var(--green); background: var(--green-faint); border-color: var(--green-mid);
   box-shadow: 0 0 12px rgba(57, 255, 20, 0.22); text-shadow: 0 0 6px var(--green);
 }
 .nav-btn.active::before {
-  content: ""; position: absolute; top: -1px; left: 22%; right: 22%; height: 2px;
+  content: ""; position: absolute; top: -1px; left: 20%; right: 20%; height: 2px;
   background: var(--green); box-shadow: 0 0 8px var(--green);
 }
 
