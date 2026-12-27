@@ -273,7 +273,11 @@ function openCommandsManager() {
   container.innerHTML = cache.commands.length ? cache.commands.map(c => `<div class="crt-box card"><div class="card-title glow-text" style="font-size:14px;">&gt; ${escapeHtml(c.keyword)}</div><div class="card-desc">${escapeHtml(c.response)}</div><div class="admin-actions"><button class="crt-btn btn-small" style="margin:0" onclick="closeModals(); openAdminModal('commands', ${c.id})">ИЗМЕНИТЬ</button><button class="crt-btn btn-small btn-danger" style="margin:0" onclick="deleteItem('terminal_commands', ${c.id}, true)">УДАЛИТЬ</button></div></div>`).join('') : '<div class="card-desc">Команд пока нет.</div>';
   document.getElementById('commands-modal').classList.add('open');
 }
-/* === РАЗДЕЛ ПОДДЕРЖКИ (ОТПРАВКА, ОТВЕТЫ И УДАЛЕНИЕ) === */
+/* === РАЗДЕЛ ПОДДЕРЖКИ (ОТПРАВКА, ОТВЕТЫ И ПОЛНОЕ УДАЛЕНИЕ) === */
+document.querySelector('.nav-btn[data-tab="support"]')?.addEventListener('click', () => {
+  renderMyTickets();
+});
+
 function renderSupportSection() {
   const linksBox = document.getElementById('support-links-box');
   const linksList = document.getElementById('support-links-list');
@@ -319,6 +323,9 @@ async function renderMyTickets() {
         <div class="card-meta"><span class="tag-pill">${escapeHtml(t.category)}</span><span>${d}</span></div>
         <div class="card-desc" style="font-size:12.5px;">${escapeHtml(t.message)}</div>
         ${replyBlock}
+        <div class="admin-actions">
+          <button class="crt-btn btn-small btn-danger" style="margin:0;" onclick="deleteSupportTicket(${t.id})">УДАЛИТЬ</button>
+        </div>
       </div>`;
   }).join('');
 }
@@ -406,7 +413,7 @@ async function refreshSupportTickets() {
         </div>
         <div class="admin-actions">
           <button class="crt-btn btn-small" style="margin:0;" onclick="replySupportTicket(${t.id})">ОТВЕТИТЬ</button>
-          ${t.username ? `<button class="crt-btn btn-small" style="margin:0;" onclick="openGameLink('https://t.me{escapeHtml(t.username)}')">ЛС В ТГ</button>` : ''}
+          ${t.username ? `<button class="crt-btn btn-small" style="margin:0;" onclick="openGameLink('https://t.me' + '${escapeHtml(t.username)}')">ЛС В ТГ</button>` : ''}
           <button class="crt-btn btn-small btn-danger" style="margin:0;" onclick="deleteSupportTicket(${t.id})">УДАЛИТЬ</button>
         </div>
       </div>`;
@@ -421,9 +428,9 @@ async function replySupportTicket(id) {
     return;
   }
   playClick(780, 0.05);
-  const { error } = await sbFetch(`support_tickets?id=eq.${id}`, {
+  const { data, error } = await sbFetch(`support_tickets?id=eq.${id}`, {
     method: 'PATCH',
-    headers: { 'Prefer': 'return=minimal' },
+    headers: { 'Prefer': 'return=representation' },
     body: JSON.stringify({
       admin_reply: replyText,
       replied_at: new Date().toISOString()
@@ -433,14 +440,18 @@ async function replySupportTicket(id) {
     alert('Ошибка сохранения ответа: ' + error);
     return;
   }
-  alert('Ответ сохранён! Игрок увидит его во вкладке «Поддержка».');
+  if (!data || !data.length) {
+    alert('База отклонила обновление (проверь SQL-политику UPDATE в Supabase).');
+    return;
+  }
+  alert('Ответ сохранён!');
   await refreshSupportTickets();
   await renderMyTickets();
 }
 
 async function deleteSupportTicket(id) {
   playClick(450, 0.05);
-  if (!confirm('Удалить это обращение?')) return;
+  if (!confirm('Удалить это обращение? Оно пропадёт и у вас, и у отправителя.')) return;
   const { error } = await sbFetch(`support_tickets?id=eq.${id}`, {
     method: 'DELETE',
     headers: { 'Prefer': 'return=minimal' }
@@ -449,8 +460,10 @@ async function deleteSupportTicket(id) {
     alert('Ошибка удаления: ' + error);
     return;
   }
-  await refreshSupportTickets();
   await renderMyTickets();
+  if (document.getElementById('support-modal')?.classList.contains('open')) {
+    await refreshSupportTickets();
+  }
 }
 
 /* === НЕЙРО-КОНСОЛЬ === */
@@ -792,4 +805,5 @@ async function deleteItem(table, id, reopenCmd = false) {
 }
 
 initApp();
+
 
