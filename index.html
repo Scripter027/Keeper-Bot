@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://gstatic.com" crossorigin>
   <link href="https://googleapis.com" rel="stylesheet">
   <script src="https://telegram.org"></script>
-  <link rel="stylesheet" href="style.css?v=48" />
+  <link rel="stylesheet" href="style.css?v=60" />
 </head>
 <body>
 
@@ -47,14 +47,17 @@
 
   <!-- ОСНОВНОЙ ЭКРАН -->
   <main>
+    <!-- 1. НОВОСТИ -->
     <section id="tab-news" class="tab-section active">
       <div class="section-header">
         <span>// СВОДКА СОБЫТИЙ</span>
         <button class="crt-btn btn-small admin-only" style="display:none; margin:0;" onclick="openAdminModal('news')">+ ПОСТ</button>
       </div>
+      <div id="news-filters" class="filter-bar" style="display:none;"></div>
       <div id="news-list"><div class="crt-box card">Подключение к архиву...</div></div>
     </section>
 
+    <!-- 2. ИГРЫ -->
     <section id="tab-games" class="tab-section">
       <div class="section-header">
         <span>// КАТАЛОГ ПРОЕКТОВ</span>
@@ -63,6 +66,7 @@
       <div id="games-list"><div class="crt-box card">Сканирование каталога...</div></div>
     </section>
 
+    <!-- 3. ДОРОГА -->
     <section id="tab-roadmap" class="tab-section">
       <div class="section-header">
         <span>// ВЕКТОР РАЗВИТИЯ</span>
@@ -71,6 +75,7 @@
       <div id="roadmap-list"><div class="crt-box card">Синхронизация маршрута...</div></div>
     </section>
 
+    <!-- 4. ПАНЕЛЬ -->
     <section id="tab-panel" class="tab-section">
       <div class="section-header">
         <span>// НЕЙРО-КОНСОЛЬ</span>
@@ -99,9 +104,55 @@
         <button class="send-btn" onclick="handleTerminalSubmit()">ПУСК</button>
       </div>
     </section>
+
+    <!-- 5. ПОДДЕРЖКА -->
+    <section id="tab-support" class="tab-section">
+      <div class="section-header">
+        <span>// ЦЕНТР ПОДДЕРЖКИ</span>
+        <div style="display:flex; gap:6px;">
+          <button class="crt-btn btn-small admin-only" style="display:none; margin:0;" onclick="openSupportManager()">ТИКЕТЫ</button>
+          <button class="crt-btn btn-small admin-only" style="display:none; margin:0;" onclick="openAdminModal('studio')">ИНФО</button>
+        </div>
+      </div>
+
+      <div class="crt-box card">
+        <div class="card-meta"><span>[КАНАЛ СВЯЗИ // KEEPER ENTERTAINMENT]</span></div>
+        <div class="card-title glow-text">ОБРАЩЕНИЕ В СТУДИЮ</div>
+        <div class="card-desc" style="margin-bottom:12px;">Нашли ошибку в игре, есть идея по улучшению или хотите поддержать разработку? Напишите нам напрямую:</div>
+
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          <div class="form-field">
+            <label>ТЕМА ОБРАЩЕНИЯ</label>
+            <select id="support-category">
+              <option value="ВОПРОС">ВОПРОС ПО ПРОЕКТАМ</option>
+              <option value="БАГ / ОШИБКА">СООБЩИТЬ О БАГЕ</option>
+              <option value="ИДЕЯ">ПРЕДЛОЖЕНИЕ / ИДЕЯ</option>
+              <option value="ПОДДЕРЖКА">ПОДДЕРЖКА И СОТРУДНИЧЕСТВО</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label>ВАШЕ СООБЩЕНИЕ</label>
+            <textarea id="support-message" placeholder="Опишите ваш вопрос или предложение..." maxlength="600"></textarea>
+          </div>
+          <button id="support-send-btn" class="crt-btn glow-text" onclick="submitSupportTicket()">ОТПРАВИТЬ В СТУДИЮ</button>
+        </div>
+      </div>
+
+      <div id="support-links-box" class="crt-box card" style="display:none;">
+        <div class="card-meta"><span>[ОФИЦИАЛЬНЫЕ РЕСУРСЫ И ПОДДЕРЖКА]</span></div>
+        <div id="support-links-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+      </div>
+
+      <div id="my-tickets-wrap" style="display:none;">
+        <div class="section-header" style="margin-bottom:8px;">
+          <span>// ВАШИ ОТПРАВЛЕННЫЕ ЗАПРОСЫ</span>
+        </div>
+        <div id="my-tickets-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+      </div>
+    </section>
   </main>
 
-  <!-- НИЖНЯЯ ДОК-ПАНЕЛЬ -->
+  <!-- НИЖНЯЯ ДОК-ПАНЕЛЬ (5 ВКЛАДОК) -->
   <nav class="bottom-dock">
     <button class="nav-btn active" data-tab="news">
       <span class="nav-ico">[≡]</span>
@@ -118,6 +169,10 @@
     <button class="nav-btn" data-tab="panel">
       <span class="nav-ico">[&gt;_]</span>
       <span>ПАНЕЛЬ</span>
+    </button>
+    <button class="nav-btn" data-tab="support">
+      <span class="nav-ico">[?]</span>
+      <span>ПОДДЕРЖКА</span>
     </button>
   </nav>
 
@@ -155,6 +210,14 @@
     <div class="crt-box modal-box" onclick="event.stopPropagation()">
       <div class="card-title glow-text">БАЗА ЗНАНИЙ КОНСОЛИ</div>
       <div id="commands-list-container" style="display:flex; flex-direction:column; gap:8px;"></div>
+      <button class="crt-btn" style="opacity:0.7" onclick="closeModals()">ЗАКРЫТЬ</button>
+    </div>
+  </div>
+
+  <div id="support-modal" class="modal-overlay" onclick="closeModals()">
+    <div class="crt-box modal-box" onclick="event.stopPropagation()">
+      <div class="card-title glow-text">ВХОДЯЩИЕ ОБРАЩЕНИЯ</div>
+      <div id="support-tickets-container" style="display:flex; flex-direction:column; gap:8px;">Загрузка...</div>
       <button class="crt-btn" style="opacity:0.7" onclick="closeModals()">ЗАКРЫТЬ</button>
     </div>
   </div>
@@ -201,11 +264,11 @@
       if (b) b.textContent = 'ERR: ' + msg;
     };
   </script>
-  <script src="config.js?v=50"></script>
-  <script src="core.js?v=50"></script>
-  <script src="themes.js?v=50"></script>
-  <script src="settings.js?v=50"></script>
-  <script src="brain.js?v=50"></script>
-  <script src="app.js?v=50"></script>
+  <script src="config.js?v=60"></script>
+  <script src="core.js?v=60"></script>
+  <script src="themes.js?v=60"></script>
+  <script src="settings.js?v=60"></script>
+  <script src="brain.js?v=60"></script>
+  <script src="app.js?v=60"></script>
 </body>
 </html>
