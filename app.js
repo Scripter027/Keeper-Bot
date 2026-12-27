@@ -332,6 +332,7 @@ async function submitSupportTicket() {
 
   const { error } = await sbFetch('support_tickets', {
     method: 'POST',
+    headers: { 'Prefer': 'return=minimal' },
     body: JSON.stringify({
       user_id: currentUserId || 0,
       username: currentUsername || '',
@@ -345,7 +346,7 @@ async function submitSupportTicket() {
   btn.disabled = false;
 
   if (error) {
-    alert('Не удалось отправить обращение. Проверьте соединение или таблицу в базе.');
+    alert('Ошибка отправки: ' + error);
     return;
   }
 
@@ -379,8 +380,7 @@ async function refreshSupportTickets() {
   container.innerHTML = 'Загрузка обращений...';
   const { data, error } = await sbFetch('support_tickets?select=*&order=created_at.desc');
   if (error) {
-    adminPin = ''; sessionStorage.removeItem('keeper_admin_pin');
-    container.innerHTML = 'Ошибка доступа: неверный ПИН-код или нет таблицы support_tickets.';
+    container.innerHTML = 'Ошибка базы: ' + escapeHtml(error);
     return;
   }
   if (!data || !data.length) {
@@ -407,7 +407,7 @@ async function deleteSupportTicket(id) {
   if (!confirm('Удалить это обращение?')) return;
   const { error } = await sbFetch(`support_tickets?id=eq.${id}`, { method: 'DELETE' });
   if (error) {
-    alert('Ошибка удаления.');
+    alert('Ошибка удаления: ' + error);
     return;
   }
   await refreshSupportTickets();
@@ -716,6 +716,7 @@ async function submitAdminForm() {
   const method = editingId ? 'PATCH' : 'POST';
   const { error } = await sbFetch(path, { method, body: JSON.stringify(payload) });
 
+  saveBtn.textContent = 'СОХРАНЕНИЕ...';
   saveBtn.textContent = 'СОХРАНИТЬ В БАЗУ'; saveBtn.disabled = false;
   if (error) {
     adminPin = ''; sessionStorage.removeItem('keeper_admin_pin');
@@ -751,4 +752,3 @@ async function deleteItem(table, id, reopenCmd = false) {
 }
 
 initApp();
-
