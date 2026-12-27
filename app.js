@@ -273,7 +273,7 @@ function openCommandsManager() {
   container.innerHTML = cache.commands.length ? cache.commands.map(c => `<div class="crt-box card"><div class="card-title glow-text" style="font-size:14px;">&gt; ${escapeHtml(c.keyword)}</div><div class="card-desc">${escapeHtml(c.response)}</div><div class="admin-actions"><button class="crt-btn btn-small" style="margin:0" onclick="closeModals(); openAdminModal('commands', ${c.id})">ИЗМЕНИТЬ</button><button class="crt-btn btn-small btn-danger" style="margin:0" onclick="deleteItem('terminal_commands', ${c.id}, true)">УДАЛИТЬ</button></div></div>`).join('') : '<div class="card-desc">Команд пока нет.</div>';
   document.getElementById('commands-modal').classList.add('open');
 }
-/* === РАЗДЕЛ ПОДДЕРЖКИ И ТИКЕТЫ === */
+/* === РАЗДЕЛ ПОДДЕРЖКИ (ТОЛЬКО ПРОСМОТР, БЕЗ ОТВЕТОВ И УДАЛЕНИЯ) === */
 function renderSupportSection() {
   const linksBox = document.getElementById('support-links-box');
   const linksList = document.getElementById('support-links-list');
@@ -395,22 +395,8 @@ async function refreshSupportTickets() {
         <div class="card-meta"><span class="tag-pill">${escapeHtml(t.category)}</span><span>${d}</span></div>
         <div style="font-size:10px; opacity:0.75; margin-bottom:6px;">ОТ: ${escapeHtml(author)}</div>
         <div class="card-desc" style="font-size:12.5px;">${escapeHtml(t.message)}</div>
-        <div class="admin-actions">
-          <button class="crt-btn btn-small btn-danger" style="margin:0;" onclick="deleteSupportTicket(${t.id})">УДАЛИТЬ</button>
-        </div>
       </div>`;
   }).join('');
-}
-
-async function deleteSupportTicket(id) {
-  playClick(450, 0.05);
-  if (!confirm('Удалить это обращение?')) return;
-  const { error } = await sbFetch(`support_tickets?id=eq.${id}`, { method: 'DELETE' });
-  if (error) {
-    alert('Ошибка удаления: ' + error);
-    return;
-  }
-  await refreshSupportTickets();
 }
 
 /* === НЕЙРО-КОНСОЛЬ === */
@@ -716,7 +702,6 @@ async function submitAdminForm() {
   const method = editingId ? 'PATCH' : 'POST';
   const { error } = await sbFetch(path, { method, body: JSON.stringify(payload) });
 
-  saveBtn.textContent = 'СОХРАНЕНИЕ...';
   saveBtn.textContent = 'СОХРАНИТЬ В БАЗУ'; saveBtn.disabled = false;
   if (error) {
     adminPin = ''; sessionStorage.removeItem('keeper_admin_pin');
