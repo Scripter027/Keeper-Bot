@@ -1,11 +1,26 @@
 let reactionsList = [];
 let typingTimer = null;
 let typingDelayTimer = null;
+let activeNewsTag = 'ALL';
+let readHistory = { news: [], roadmap: [] };
 let studioInfo = {
   title: 'KEEPER ENTERTAINMENT',
-  desc: 'Независимая игровая студия. Создаём атмосферные миры и интерактивные истории.\n\n• НОВОСТИ — статьи и патчи.\n• ИГРЫ — проекты студии.\n• ДОРОГА — хронология и планы.\n• ПАНЕЛЬ — нейро-консоль студии.',
+  desc: 'Независимая игровая студия. Создаём атмосферные миры и интерактивные истории.\n\n• НОВОСТИ — статьи и патчи.\n• ИГРЫ — проекты студии.\n• ДОРОГА — хронология и планы.\n• ПАНЕЛЬ — нейро-консоль студии.\n• ПОДДЕРЖКА — связь с разработчиками.',
   links: ''
 };
+
+try {
+  const savedRead = JSON.parse(localStorage.getItem('keepers_bot_read_v1'));
+  if (savedRead) readHistory = { news: savedRead.news || [], roadmap: savedRead.roadmap || [] };
+} catch (e) {}
+
+function markAsRead(type, id) {
+  if (!readHistory[type]) readHistory[type] = [];
+  if (!readHistory[type].includes(id)) {
+    readHistory[type].push(id);
+    try { localStorage.setItem('keepers_bot_read_v1', JSON.stringify(readHistory)); } catch (e) {}
+  }
+}
 
 async function initApp() {
   currentUserObj = getTgUser();
@@ -48,6 +63,7 @@ async function initApp() {
 
   await Promise.all([loadReactions(), loadStudioInfo()]);
   await Promise.all([loadNews(), loadGames(), loadRoadmap(), loadCommands()]);
+  renderSupportSection();
   updateHudStats();
 }
 
@@ -64,6 +80,14 @@ async function loadStudioInfo() {
   if (data && data[0]?.value) {
     try { studioInfo = { ...studioInfo, ...JSON.parse(data[0].value) }; } catch (e) {}
   }
+}
+
+function parseStudioLinks() {
+  return (studioInfo.links || '').split('\n').map(line => line.trim()).filter(Boolean).map(line => {
+    const parts = line.split('|');
+    if (parts.length >= 2) return { label: parts[0].trim(), url: parts.slice(1).join('|').trim() };
+    return null;
+  }).filter(Boolean);
 }
 
 async function loadReactions() {
@@ -112,19 +136,47 @@ async function loadNews() {
   const { data, error } = await sbFetch('news?select=*&order=created_at.desc');
   if (error) { document.getElementById('news-list').innerHTML = `<div class="crt-box card">Ошибка: ${escapeHtml(error)}</div>`; return; }
   cache.news = data || [];
+  renderNewsFilters();
   renderNewsList();
   updateHudStats();
 }
 
+function renderNewsFilters() {
+  const bar = document.getElementById('news-filters');
+  if (!bar) return;
+  const tags = Array.from(new Set(cache.news.map(n => (n.tag || '').trim()).filter(Boolean)));
+  if (tags.length <= 1) {
+    bar.style.display = 'none';
+    activeNewsTag = 'ALL';
+    return;
+  }
+  if (activeNewsTag !== 'ALL' && !tags.includes(activeNewsTag)) activeNewsTag = 'ALL';
+  bar.style.display = 'flex';
+  bar.innerHTML = [
+    `<button class="filter-chip ${activeNewsTag === 'ALL' ? 'active' : ''}" onclick="setNewsFilter('ALL')">[ВСЕ // ${cache.news.length}]</button>`,
+    ...tags.map(t => `<button class="filter-chip ${activeNewsTag === t ? 'active' : ''}" onclick="setNewsFilter('${escapeHtml(t)}')">[${escapeHtml(t)}]</button>`)
+  ].join('');
+}
+
+function setNewsFilter(tag) {
+  playClick(680, 0.03);
+  activeNewsTag = tag;
+  renderNewsFilters();
+  renderNewsList();
+}
+
 function renderNewsList() {
   const container = document.getElementById('news-list');
-  if (!cache.news.length) { container.innerHTML = '<div class="crt-box card">Записей пока нет.</div>'; return; }
-  container.innerHTML = cache.news.map(item => {
+  const filtered = activeNewsTag === 'ALL' ? cache.news : cache.news.filter(n => (n.tag || '').trim() === activeNewsTag);
+  if (!filtered.length) { container.innerHTML = '<div class="crt-box card">Записей пока нет.</div>'; return; }
+  container.innerHTML = filtered.map(item => {
     const d = item.publish_at ? new Date(item.publish_at) : new Date(item.created_at);
     const hasDetails = Boolean((item.content || '').trim());
     const mins = Math.max(1, Math.ceil((item.content || item.summary || '').length / 600));
-    const newBadge = isFreshItem(item) ? '<span class="badge-new">NEW</span>' : '';
-    return `<div class="crt-box card" style="margin-bottom:12px; ${hasDetails ? 'cursor:pointer;' : ''}" ${hasDetails ? `onclick="openNews(${item.id})"` : ''}>${renderStatusBadge(item)}<div class="card-meta"><span>${newBadge}<span class="tag-pill">${escapeHtml(item.tag)}</span></span><span>~${mins} МИН • 👁 ${item.views || 0} • ${d.toLocaleDateString('ru-RU')}</span></div><div class="card-title glow-text">${escapeHtml(item.title)}</div><div class="card-desc">${escapeHtml(item.summary)}</div>${hasDetails ? '<div style="font-size:10.5px; opacity:0.75; margin-top:8px;">[ПОДРОБНЕЕ ▸]</div>' : ''}<div class="admin-actions" onclick="event.stopPropagation()">${renderReactionBtn('news', item.id, 'ПОДДЕРЖАТЬ')}${isAdmin ? `<button class="crt-btn btn-small" style="margin:0" onclick="openAdminModal('news', ${item.id})">ИЗМЕНИТЬ</button><button class="crt-btn btn-small btn-danger" style="margin:0" onclick="deleteItem('news', ${item.id})">УДАЛИТЬ</button>` : ''}</div></div>`;
+    const isFresh = isFreshItem(item);
+    const isUnread = hasDetails && !readHistory.news.includes(item.id);
+    const badge = isFresh ? '<span class="badge-new">NEW</span>' : (isUnread ? '<span class="badge-unread">НЕ ПРОЧИТАНО</span>' : '');
+    return `<div class="crt-box card" style="margin-bottom:12px; ${hasDetails ? 'cursor:pointer;' : ''}" ${hasDetails ? `onclick="openNews(${item.id})"` : ''}>${renderStatusBadge(item)}<div class="card-meta"><span>${badge}<span class="tag-pill">${escapeHtml(item.tag)}</span></span><span>~${mins} МИН • 👁 ${item.views || 0} • ${d.toLocaleDateString('ru-RU')}</span></div><div class="card-title glow-text">${escapeHtml(item.title)}</div><div class="card-desc">${escapeHtml(item.summary)}</div>${hasDetails ? '<div style="font-size:10.5px; opacity:0.75; margin-top:8px;">[ПОДРОБНЕЕ ▸]</div>' : ''}<div class="admin-actions" onclick="event.stopPropagation()">${renderReactionBtn('news', item.id, 'ПОДДЕРЖАТЬ')}${isAdmin ? `<button class="crt-btn btn-small" style="margin:0" onclick="openAdminModal('news', ${item.id})">ИЗМЕНИТЬ</button><button class="crt-btn btn-small btn-danger" style="margin:0" onclick="deleteItem('news', ${item.id})">УДАЛИТЬ</button>` : ''}</div></div>`;
   }).join('');
 }
 
@@ -174,12 +226,13 @@ async function loadRoadmap() {
   if (!cache.roadmap.length) { container.innerHTML = '<div class="crt-box card">Маршрут пока не задан.</div>'; return; }
   container.innerHTML = cache.roadmap.map(r => {
     const hasDetails = Boolean((r.description || '').trim());
+    const isUnread = hasDetails && !readHistory.roadmap.includes(r.id);
     return `
     <div class="roadmap-item ${r.is_released ? 'released' : ''}" style="margin-bottom:14px">
       <div class="crt-box card" style="${hasDetails ? 'cursor:pointer;' : ''}" ${hasDetails ? `onclick="openRoadmap(${r.id})"` : ''}>
         ${renderStatusBadge(r)}
         <div class="card-meta">
-          <span class="tag-pill">${escapeHtml(r.phase)}</span>
+          <span>${isUnread ? '<span class="badge-unread">НОВОЕ</span>' : ''}<span class="tag-pill">${escapeHtml(r.phase)}</span></span>
           <span>${r.is_released ? '[ВЫШЕЛ]' : '[В ПЛАНАХ]'}</span>
         </div>
         <div class="card-title glow-text" style="margin-bottom:0;">${escapeHtml(r.title)}</div>
@@ -198,6 +251,8 @@ function openRoadmap(id) {
   const item = cache.roadmap.find(r => r.id === id);
   if (!item || !(item.description || '').trim()) return;
   playClick(600);
+  markAsRead('roadmap', id);
+  loadRoadmap();
   const statusText = item.is_released ? 'ВЫШЕЛ' : 'В ПЛАНАХ';
   document.getElementById('read-meta').textContent = `[${item.phase}] // ${statusText}`;
   document.getElementById('read-title').textContent = item.title;
@@ -218,6 +273,147 @@ function openCommandsManager() {
   container.innerHTML = cache.commands.length ? cache.commands.map(c => `<div class="crt-box card"><div class="card-title glow-text" style="font-size:14px;">&gt; ${escapeHtml(c.keyword)}</div><div class="card-desc">${escapeHtml(c.response)}</div><div class="admin-actions"><button class="crt-btn btn-small" style="margin:0" onclick="closeModals(); openAdminModal('commands', ${c.id})">ИЗМЕНИТЬ</button><button class="crt-btn btn-small btn-danger" style="margin:0" onclick="deleteItem('terminal_commands', ${c.id}, true)">УДАЛИТЬ</button></div></div>`).join('') : '<div class="card-desc">Команд пока нет.</div>';
   document.getElementById('commands-modal').classList.add('open');
 }
+/* === РАЗДЕЛ ПОДДЕРЖКИ И ТИКЕТЫ === */
+function renderSupportSection() {
+  const linksBox = document.getElementById('support-links-box');
+  const linksList = document.getElementById('support-links-list');
+  const parsed = parseStudioLinks();
+  if (linksBox && linksList) {
+    if (parsed.length > 0) {
+      linksList.innerHTML = parsed.map(l => `<button class="crt-btn btn-small" style="margin:0; width:100%;" onclick="openGameLink('${escapeHtml(l.url)}')">${escapeHtml(l.label)}</button>`).join('');
+      linksBox.style.display = 'block';
+    } else {
+      linksBox.style.display = 'none';
+    }
+  }
+  renderMyTickets();
+}
+
+function renderMyTickets() {
+  const wrap = document.getElementById('my-tickets-wrap');
+  const list = document.getElementById('my-tickets-list');
+  if (!wrap || !list) return;
+  let saved = [];
+  try { saved = JSON.parse(localStorage.getItem('keepers_my_tickets_v1')) || []; } catch (e) {}
+  if (!saved.length) {
+    wrap.style.display = 'none';
+    return;
+  }
+  wrap.style.display = 'block';
+  list.innerHTML = saved.map(t => `
+    <div class="crt-box card" style="padding:12px;">
+      <div class="card-meta"><span class="tag-pill">${escapeHtml(t.category)}</span><span>${escapeHtml(t.date)}</span></div>
+      <div class="card-desc" style="font-size:12.5px;">${escapeHtml(t.message)}</div>
+    </div>
+  `).join('');
+}
+
+async function submitSupportTicket() {
+  const msgInput = document.getElementById('support-message');
+  const catInput = document.getElementById('support-category');
+  const btn = document.getElementById('support-send-btn');
+  const text = (msgInput?.value || '').trim();
+  const category = catInput?.value || 'ВОПРОС';
+
+  if (text.length < 4) {
+    alert('Напишите хотя бы пару слов в сообщении.');
+    return;
+  }
+
+  const lastSent = Number(localStorage.getItem('keepers_ticket_ts') || 0);
+  if (Date.now() - lastSent < 45000) {
+    alert('Подождите немного перед отправкой следующего сообщения.');
+    return;
+  }
+
+  playClick(780, 0.05);
+  btn.textContent = 'ОТПРАВКА...';
+  btn.disabled = true;
+
+  const { error } = await sbFetch('support_tickets', {
+    method: 'POST',
+    body: JSON.stringify({
+      user_id: currentUserId || 0,
+      username: currentUsername || '',
+      first_name: currentUserObj?.first_name || 'Игрок',
+      category: category,
+      message: text
+    })
+  });
+
+  btn.textContent = 'ОТПРАВИТЬ В СТУДИЮ';
+  btn.disabled = false;
+
+  if (error) {
+    alert('Не удалось отправить обращение. Проверьте соединение или таблицу в базе.');
+    return;
+  }
+
+  localStorage.setItem('keepers_ticket_ts', String(Date.now()));
+  try {
+    const saved = JSON.parse(localStorage.getItem('keepers_my_tickets_v1')) || [];
+    saved.unshift({
+      category,
+      message: text,
+      date: new Date().toLocaleDateString('ru-RU')
+    });
+    localStorage.setItem('keepers_my_tickets_v1', JSON.stringify(saved.slice(0, 10)));
+  } catch (e) {}
+
+  msgInput.value = '';
+  renderMyTickets();
+  alert('Обращение доставлено в студию!');
+}
+
+function openSupportManager() {
+  playClick(680);
+  requirePin(async () => {
+    document.getElementById('support-modal').classList.add('open');
+    await refreshSupportTickets();
+  });
+}
+
+async function refreshSupportTickets() {
+  const container = document.getElementById('support-tickets-container');
+  if (!container) return;
+  container.innerHTML = 'Загрузка обращений...';
+  const { data, error } = await sbFetch('support_tickets?select=*&order=created_at.desc');
+  if (error) {
+    adminPin = ''; sessionStorage.removeItem('keeper_admin_pin');
+    container.innerHTML = 'Ошибка доступа: неверный ПИН-код или нет таблицы support_tickets.';
+    return;
+  }
+  if (!data || !data.length) {
+    container.innerHTML = '<div class="card-desc">Входящих обращений пока нет.</div>';
+    return;
+  }
+  container.innerHTML = data.map(t => {
+    const d = new Date(t.created_at).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    const author = `${t.first_name || 'Игрок'}${t.username ? ' (@' + t.username + ')' : ''} // ID:${t.user_id}`;
+    return `
+      <div class="crt-box card" style="padding:12px;">
+        <div class="card-meta"><span class="tag-pill">${escapeHtml(t.category)}</span><span>${d}</span></div>
+        <div style="font-size:10px; opacity:0.75; margin-bottom:6px;">ОТ: ${escapeHtml(author)}</div>
+        <div class="card-desc" style="font-size:12.5px;">${escapeHtml(t.message)}</div>
+        <div class="admin-actions">
+          <button class="crt-btn btn-small btn-danger" style="margin:0;" onclick="deleteSupportTicket(${t.id})">УДАЛИТЬ</button>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+async function deleteSupportTicket(id) {
+  playClick(450, 0.05);
+  if (!confirm('Удалить это обращение?')) return;
+  const { error } = await sbFetch(`support_tickets?id=eq.${id}`, { method: 'DELETE' });
+  if (error) {
+    alert('Ошибка удаления.');
+    return;
+  }
+  await refreshSupportTickets();
+}
+
+/* === НЕЙРО-КОНСОЛЬ === */
 document.getElementById('terminal-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') handleTerminalSubmit(); });
 
 function runChip(cmd) {
@@ -342,10 +538,12 @@ function handleTerminalSubmit() {
   typeBotLog(reply.text, reply.buttons || []);
 }
 
+/* === МОДАЛЬНЫЕ ОКНА И АДМИНКА === */
 function openNews(id) {
   const item = cache.news.find(n => n.id === id);
   if (!item || !(item.content || '').trim()) return;
   playClick(600);
+  markAsRead('news', id);
   item.views = (item.views || 0) + 1;
   renderNewsList();
   sbFetch('rpc/increment_news_view', { method: 'POST', body: JSON.stringify({ p_news_id: id }) });
@@ -366,11 +564,7 @@ function showHelpModal() {
   document.getElementById('read-body').textContent = studioInfo.desc;
 
   const linksBox = document.getElementById('read-links');
-  const parsedLinks = (studioInfo.links || '').split('\n').map(line => line.trim()).filter(Boolean).map(line => {
-    const parts = line.split('|');
-    if (parts.length >= 2) return { label: parts[0].trim(), url: parts.slice(1).join('|').trim() };
-    return null;
-  }).filter(Boolean);
+  const parsedLinks = parseStudioLinks();
 
   if (parsedLinks.length > 0) {
     linksBox.innerHTML = parsedLinks.map(l => `<button class="crt-btn btn-small" style="margin:0; width:100%;" onclick="openGameLink('${escapeHtml(l.url)}')">${escapeHtml(l.label)}</button>`).join('');
@@ -498,6 +692,7 @@ async function submitAdminForm() {
       alert('ДОСТУП ОТКЛОНЁН: Неверный ПИН-код.');
     } else {
       studioInfo = newInfo;
+      renderSupportSection();
       closeModals();
       showHelpModal();
     }
@@ -556,3 +751,4 @@ async function deleteItem(table, id, reopenCmd = false) {
 }
 
 initApp();
+
