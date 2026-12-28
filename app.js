@@ -428,23 +428,16 @@ async function replySupportTicket(id) {
     return;
   }
   playClick(780, 0.05);
-  const { data, error } = await sbFetch(`support_tickets?id=eq.${id}`, {
-    method: 'PATCH',
-    headers: { 'Prefer': 'return=representation' },
-    body: JSON.stringify({
-      admin_reply: replyText,
-      replied_at: new Date().toISOString()
-    })
+  const { error } = await sbFetch('rpc/reply_support_ticket', {
+    method: 'POST',
+    body: JSON.stringify({ p_id: id, p_reply: replyText })
   });
   if (error) {
+    adminPin = ''; sessionStorage.removeItem('keeper_admin_pin');
     alert('Ошибка сохранения ответа: ' + error);
     return;
   }
-  if (!data || !data.length) {
-    alert('База отклонила обновление (проверь SQL-политику UPDATE в Supabase).');
-    return;
-  }
-  alert('Ответ сохранён!');
+  alert('Ответ сохранён! Игрок увидит его во вкладке «Поддержка».');
   await refreshSupportTickets();
   await renderMyTickets();
 }
@@ -452,9 +445,9 @@ async function replySupportTicket(id) {
 async function deleteSupportTicket(id) {
   playClick(450, 0.05);
   if (!confirm('Удалить это обращение? Оно пропадёт и у вас, и у отправителя.')) return;
-  const { error } = await sbFetch(`support_tickets?id=eq.${id}`, {
-    method: 'DELETE',
-    headers: { 'Prefer': 'return=minimal' }
+  const { error } = await sbFetch('rpc/delete_support_ticket', {
+    method: 'POST',
+    body: JSON.stringify({ p_id: id })
   });
   if (error) {
     alert('Ошибка удаления: ' + error);
@@ -805,5 +798,4 @@ async function deleteItem(table, id, reopenCmd = false) {
 }
 
 initApp();
-
 
