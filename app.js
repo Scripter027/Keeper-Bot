@@ -798,4 +798,3 @@ async function deleteItem(table, id, reopenCmd = false) {
 }
 
 initApp();
-
