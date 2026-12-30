@@ -78,9 +78,7 @@ window.KeeperSettings = (function () {
   }
 
   function openModal() {
-    if (typeof playClick === 'function') playClick(680);
     renderModal();
-    document.getElementById('settings-modal').classList.add('open');
   }
 
   function renderRow(label, sub, key) {
@@ -136,5 +134,6 @@ window.KeeperSettings = (function () {
   }
 
   load();
-  return { openModal, toggle, setStyle, resetDefaults };
+  renderModal();
+  return { openModal, toggle, setStyle, resetDefaults, renderModal };
 })();
